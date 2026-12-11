@@ -2,7 +2,7 @@
   'use strict';
   const KEY = 'calisthenics.v3'; // a new name starts everyone from zero
   const TEST_KEY = 'calisthenics.test.v3';
-  const VERSION = 12; // matches the number in sw.js
+  const VERSION = 13; // matches the number in sw.js
   const REST = 12; // seconds between strength exercises
   const app = document.getElementById('app');
 
@@ -137,6 +137,7 @@
       button(type === 'strength' ? 'Walk or dance instead' : 'Do a strength session instead',
         type === 'strength' ? cardio : strengthPreview, 'dim'),
       mealsCard(),
+      drinksCard(),
       el('div', { class: 'stats' },
         stat(Plan.streak(state, today()), 'day streak'),
         stat(state.log.filter((l) => l.type === 'strength').length, 'strength'),
@@ -636,6 +637,23 @@
     const worker = await navigator.serviceWorker.getRegistration();
     if (worker) await worker.update().catch(() => {});
     location.reload();
+  }
+
+  // ---------- hydration ----------
+  function drinksCard() {
+    const day = Hydration.get(state, today());
+    const typical = Hydration.typical(state, today());
+    const drink = (kind, label) => el('div', { class: 'drink' },
+      el('span', { class: 'muted small' }, label),
+      el('b', null, String(day[kind])),
+      el('div', { class: 'adjust' },
+        el('button', { class: 'minus', 'aria-label': `One less ${label.toLowerCase()}`, onclick: () => change(kind, -1) }, '−'),
+        el('button', { class: 'plus', 'aria-label': `Add ${label.toLowerCase()}`, onclick: () => change(kind, 1) }, '+')));
+    const change = (kind, n) => { Hydration.add(state, today(), kind, n); save(); home(); };
+    return el('div', { class: 'card' },
+      el('p', null, el('b', null, 'Drinks today')),
+      el('div', { class: 'drinks' }, drink('water', 'Water'), drink('tea', 'Tea')),
+      typical ? small(`A typical day lately: ${typical.water} water · ${typical.tea} tea`) : small('Tap + each time you finish a glass or cup.'));
   }
 
   // ---------- meals ----------

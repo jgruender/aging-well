@@ -105,3 +105,9 @@ button.row + button.row { border-top: 1px solid #2a343d; }
 input.wide { width: 100%; text-align: left; background: var(--bg); }
 label input[type=time] { width: auto; }
 select { width: 100%; background: var(--bg); color: var(--text); border: 0; border-radius: 10px; padding: 12px; font: inherit; }
+.drinks { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.drink { background: #2a343d; border-radius: 14px; padding: 10px 12px 12px; text-align: center; display: flex; flex-direction: column; gap: 2px; }
+.drink b { font-size: 34px; line-height: 1.1; font-variant-numeric: tabular-nums; }
+.adjust { display: grid; grid-template-columns: 1fr 2fr; gap: 6px; margin-top: 6px; }
+.card .adjust button:not(.x):not(.y) { padding: 10px 0; font-size: 22px; line-height: 1; background: var(--bg); }
+.card .adjust button.plus:not(.x) { background: var(--accent); color: #101418; }

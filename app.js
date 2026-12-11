@@ -2,7 +2,7 @@
   'use strict';
   const KEY = 'calisthenics.v3'; // a new name starts everyone from zero
   const TEST_KEY = 'calisthenics.test.v3';
-  const VERSION = 13; // matches the number in sw.js
+  const VERSION = 14; // matches the number in sw.js
   const REST = 12; // seconds between strength exercises
   const app = document.getElementById('app');
 
@@ -138,6 +138,7 @@
         type === 'strength' ? cardio : strengthPreview, 'dim'),
       mealsCard(),
       drinksCard(),
+      sleepCard(),
       el('div', { class: 'stats' },
         stat(Plan.streak(state, today()), 'day streak'),
         stat(state.log.filter((l) => l.type === 'strength').length, 'strength'),
@@ -501,6 +502,7 @@
     flask: '<path d="M9 3h6M10 3v6l-5 9a2 2 0 0 0 2 3h10a2 2 0 0 0 2-3l-5-9V3M7.5 15h9"/>',
     save: '<path d="M12 3v12m0 0-4-4m4 4 4-4M4 17v3h16v-3"/>',
     meal: '<path d="M7 3v8M4 3v5a3 3 0 0 0 6 0V3M7 11v10M17 21V3c-2 1-3.5 4-3.5 8h3.5"/>',
+    moon: '<path d="M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5z"/>',
     refresh: '<path d="M20 11a8 8 0 1 0-2.3 6.3M20 4v7h-7"/>',
   };
   const icon = (name, size = 22) => `<svg viewBox="0 0 24 24" width="${size}" height="${size}" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICONS[name]}</svg>`;
@@ -542,6 +544,10 @@
       el('h2', null, 'Meals'),
       el('div', { class: 'group' },
         setting('meal', 'Meal plan', state && state.meals ? 'Saved on this phone' : 'Paste a plan. It stays on this phone.', mealPlan)),
+
+      el('h2', null, 'Sleep'),
+      el('div', { class: 'group' },
+        setting('moon', 'Sleep schedule', Sleep.schedule(state) ? `${Sleep.clock(Sleep.schedule(state).bed)} to ${Sleep.clock(Sleep.schedule(state).wake)}` : 'Your planned bedtime and wake time', sleepSetup)),
 
       el('h2', null, 'App'),
       el('div', { class: 'group' },
@@ -637,6 +643,86 @@
     const worker = await navigator.serviceWorker.getRegistration();
     if (worker) await worker.update().catch(() => {});
     location.reload();
+  }
+
+  // ---------- sleep ----------
+  function sleepCard() {
+    const plan = Sleep.schedule(state);
+    const last = Sleep.get(state, today());
+    if (!plan) {
+      return el('div', { class: 'card' },
+        el('p', null, el('b', null, 'Sleep')),
+        small('Set a planned bedtime and wake time, then log how each night went.'),
+        button('Set up sleep', sleepSetup));
+    }
+    if (!last) {
+      return el('div', { class: 'card' },
+        el('p', null, el('b', null, 'Sleep')),
+        small(`Planned ${Sleep.clock(plan.bed)} to ${Sleep.clock(plan.wake)} · ${Sleep.length(Sleep.duration(plan.bed, plan.wake))}`),
+        button('Log last night', sleepLog, 'primary'));
+    }
+    const typical = Sleep.typical(state, today());
+    return el('div', { class: 'card' },
+      el('p', null, el('b', null, 'Last night'), el('span', { class: 'tick' }, ' ✓')),
+      el('p', { class: 'sleep-total' }, Sleep.length(Sleep.duration(last.bed, last.wake))),
+      small(`Bed ${Sleep.clock(last.bed)} (${Sleep.gap(Sleep.drift(plan.bed, last.bed))}) · Up ${Sleep.clock(last.wake)} (${Sleep.gap(Sleep.drift(plan.wake, last.wake))})`),
+      typical ? small(`A typical night lately: ${Sleep.length(typical.total)}`) : null,
+      button('Change', sleepLog, 'link'));
+  }
+
+  function timeField(label, value) {
+    const input = el('input', { type: 'time', value, 'aria-label': label });
+    return { input, row: el('label', null, el('span', null, label), input) };
+  }
+
+  function sleepSetup() {
+    const plan = Sleep.schedule(state);
+    const bed = timeField('Bedtime', plan ? plan.bed : '22:30');
+    const wake = timeField('Wake time', plan ? plan.wake : '06:00');
+    const total = small('');
+    const update = () => {
+      total.textContent = bed.input.value && wake.input.value && bed.input.value !== wake.input.value
+        ? `That plans for ${Sleep.length(Sleep.duration(bed.input.value, wake.input.value))} of sleep.` : '';
+    };
+    bed.input.oninput = wake.input.oninput = update;
+    update();
+    show(
+      el('h1', null, 'Sleep schedule'),
+      muted('When you plan to go to bed and wake up. This is only for comparing with what really happens.'),
+      el('div', { class: 'card' }, bed.row, wake.row, total),
+      button('Save', () => {
+        if (!bed.input.value || !wake.input.value || bed.input.value === wake.input.value) return alert('Pick two different times.');
+        Sleep.setSchedule(state, bed.input.value, wake.input.value);
+        save();
+        home();
+      }, 'primary'),
+      bottom(button('Back', home, 'link')));
+  }
+
+  function sleepLog() {
+    const plan = Sleep.schedule(state);
+    const last = Sleep.get(state, today());
+    const bed = timeField('Went to bed', last ? last.bed : plan.bed);
+    const wake = timeField('Woke up', last ? last.wake : plan.wake);
+    const total = small('');
+    const update = () => {
+      const ok = bed.input.value && wake.input.value && bed.input.value !== wake.input.value;
+      total.textContent = ok ? `That is ${Sleep.length(Sleep.duration(bed.input.value, wake.input.value))} of sleep.` : '';
+    };
+    bed.input.oninput = wake.input.oninput = update;
+    update();
+    show(
+      el('h1', null, 'Last night'),
+      muted(`Planned ${Sleep.clock(plan.bed)} to ${Sleep.clock(plan.wake)}. Set the times that actually happened.`),
+      el('div', { class: 'card' }, bed.row, wake.row, total),
+      button('Save', () => {
+        if (!bed.input.value || !wake.input.value || bed.input.value === wake.input.value) return alert('Pick two different times.');
+        Sleep.set(state, today(), { bed: bed.input.value, wake: wake.input.value });
+        save();
+        home();
+      }, 'primary'),
+      last ? button('Remove this night', () => { Sleep.set(state, today(), null); save(); home(); }) : null,
+      bottom(button('Back', home, 'link')));
   }
 
   // ---------- hydration ----------

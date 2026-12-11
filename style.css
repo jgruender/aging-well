@@ -102,3 +102,5 @@ button.row + button.row { border-top: 1px solid #2a343d; }
 .switch.on { background: var(--accent); }
 .switch.on::after { left: 21px; background: #101418; }
 .version { text-align: center; }
+input.wide { width: 100%; text-align: left; background: var(--bg); }
+label input[type=time] { width: auto; }

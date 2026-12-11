@@ -2,7 +2,7 @@
   'use strict';
   const KEY = 'calisthenics.v3'; // a new name starts everyone from zero
   const TEST_KEY = 'calisthenics.test.v3';
-  const VERSION = 10; // matches the number in sw.js
+  const VERSION = 11; // matches the number in sw.js
   const REST = 12; // seconds between strength exercises
   const app = document.getElementById('app');
 
@@ -136,6 +136,7 @@
       type === 'strength' ? strengthCard() : cardioCard(),
       button(type === 'strength' ? 'Walk or dance instead' : 'Do a strength session instead',
         type === 'strength' ? cardio : strengthPreview, 'dim'),
+      mealsCard(),
       el('div', { class: 'stats' },
         stat(Plan.streak(state, today()), 'day streak'),
         stat(state.log.filter((l) => l.type === 'strength').length, 'strength'),
@@ -498,6 +499,7 @@
     person: '<circle cx="12" cy="5" r="2.5"/><path d="M5 10h14M12 10v5m0 0-4 6m4-6 4 6"/>',
     flask: '<path d="M9 3h6M10 3v6l-5 9a2 2 0 0 0 2 3h10a2 2 0 0 0 2-3l-5-9V3M7.5 15h9"/>',
     save: '<path d="M12 3v12m0 0-4-4m4 4 4-4M4 17v3h16v-3"/>',
+    meal: '<path d="M7 3v8M4 3v5a3 3 0 0 0 6 0V3M7 11v10M17 21V3c-2 1-3.5 4-3.5 8h3.5"/>',
     refresh: '<path d="M20 11a8 8 0 1 0-2.3 6.3M20 4v7h-7"/>',
   };
   const icon = (name, size = 22) => `<svg viewBox="0 0 24 24" width="${size}" height="${size}" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICONS[name]}</svg>`;
@@ -535,6 +537,10 @@
       el('div', { class: 'group' },
         setting('person', 'See every exercise', null, () => { location.href = 'samples.html'; }),
         testRow),
+
+      el('h2', null, 'Meals'),
+      el('div', { class: 'group' },
+        setting('meal', 'Meal plan', state && state.meals ? 'Saved on this phone' : 'Paste a plan. It stays on this phone.', mealPlan)),
 
       el('h2', null, 'App'),
       el('div', { class: 'group' },
@@ -630,6 +636,75 @@
     const worker = await navigator.serviceWorker.getRegistration();
     if (worker) await worker.update().catch(() => {});
     location.reload();
+  }
+
+  // ---------- meals ----------
+  function mealsCard() {
+    if (!state.meals) return null;
+    const s = Meals.summary(state.meals, today());
+    if (!s.total) return null;
+    const next = s.next >= 0 ? Meals.slots(state.meals, today())[s.next] : null;
+    return el('div', { class: 'card' },
+      el('p', null, el('b', null, 'Meals'), s.logged === s.total ? el('span', { class: 'tick' }, ' ✓ all logged') : null),
+      small(next ? `Next: ${next.label}${next.text ? ' · ' + next.text : ''} · ${s.logged} of ${s.total} logged` : `${s.logged} of ${s.total} logged`),
+      button(next ? 'Log a meal' : 'See today’s meals', meals, next ? 'primary' : ''));
+  }
+
+  const nowTime = () => new Date().toTimeString().slice(0, 5);
+
+  function meals() {
+    const date = today();
+    const list = Meals.slots(state.meals, date);
+    const log = (i, value) => { Meals.set(state.meals, date, i, value); save(); meals(); };
+
+    const card = (slot, i) => {
+      const done = Meals.entry(state.meals, date, i);
+      if (done) {
+        const time = el('input', { type: 'time', value: done.time || '', 'aria-label': 'Time eaten' });
+        time.onchange = () => { done.time = time.value; save(); };
+        return el('div', { class: 'card' },
+          el('p', null, el('b', null, slot.label), done.status === 'done' ? el('span', { class: 'tick' }, ` ✓ ${Meals.AMOUNTS[done.amount]}`) : el('span', { class: 'muted' }, ' · skipped')),
+          small(done.what || slot.text || ''),
+          done.status === 'done' ? el('label', null, el('span', { class: 'muted small' }, 'Time'), time) : null,
+          button('Change', () => log(i, null), 'link'));
+      }
+      const what = slot.text ? null : el('input', { type: 'text', class: 'wide', placeholder: 'What was it?', 'aria-label': 'What you ate' });
+      const choose = (amount) => log(i, { status: 'done', amount, time: nowTime(), what: what && what.value.trim() || undefined });
+      return el('div', { class: 'card' },
+        el('p', null, el('b', null, slot.label)),
+        slot.text ? el('p', null, slot.text) : null,
+        what,
+        el('div', { class: 'choices' }, Object.entries(Meals.AMOUNTS).map(([k, label]) => button(label, () => choose(k)))),
+        button('Skipped', () => log(i, { status: 'skipped', what: what && what.value.trim() || undefined }), 'link'));
+    };
+
+    show(
+      small(new Date(date + 'T12:00:00').toLocaleDateString(undefined, { weekday: 'long', month: 'short', day: 'numeric' })),
+      el('h1', null, 'Today’s meals'),
+      muted('Tap how much it was once you have eaten. The time is saved too.'),
+      list.map(card),
+      bottom(button('Back to today', home, 'primary')));
+  }
+
+  function mealPlan() {
+    const box = el('textarea', { 'aria-label': 'Meal plan', placeholder: 'Mon\nBreakfast: …\nLunch: …\nSnack:' });
+    box.value = state.meals ? Meals.format(state.meals.plan) : '';
+    show(
+      el('h1', null, 'Meal plan'),
+      muted('Paste your plan, one day at a time: the day name on its own line, then lines like “Lunch: soup”. Leave a snack blank to fill it in when you eat it.'),
+      small('The plan is saved only on this phone. It is never uploaded.'),
+      box,
+      button('Save plan', () => {
+        const r = Meals.parse(box.value);
+        if (r.error) return alert(r.error);
+        state.meals = state.meals ? { ...state.meals, plan: r.plan } : Meals.fresh(r.plan);
+        save();
+        settings();
+      }, 'primary'),
+      state.meals ? button('Remove plan and history', () => {
+        if (confirm('Remove the meal plan and everything you logged?')) { delete state.meals; save(); settings(); }
+      }) : null,
+      bottom(button('Back', settings, 'link')));
   }
 
   // ---------- backup ----------

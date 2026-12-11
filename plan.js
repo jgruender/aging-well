@@ -26,19 +26,19 @@
     // strength days
     'Bench sit-to-stand': ['Sit back onto the bench slowly, then stand up tall.', 'reps'],
     'Bodyweight squat': ['Sit back and down, chest up, then stand tall.', 'reps'],
-    'One-arm dumbbell row': ['One hand on the bench, flat back. Pull the weight to your hip. Do both sides.', 'reps'],
+    'One-arm dumbbell row': ['One hand on the bench, flat back. Pull the weight to your hip. Do all reps with one arm, then switch.', 'reps'],
     'Glute bridge': ['On your back, knees bent. Lift your hips, pause, lower.', 'reps'],
-    'Dead bug': ['On your back. Slowly reach the opposite arm and leg away, lower back down.', 'time'],
+    'Dead bug': ['On your back. Slowly reach one arm and the opposite leg away, return, then switch.', 'reps'],
     'Bird dog': ['On hands and knees. Reach the opposite arm and leg long, pause, switch.', 'time'],
-    'Reverse lunge': ['Hold something steady. Step back, lower gently, return. Do both sides.', 'reps'],
+    'Reverse lunge': ['Hold something steady. Step back, lower gently, return. Do all reps with one leg, then switch.', 'reps'],
     'Seated dumbbell press': ['Sit tall on the bench. Press the weights overhead, breathing out.', 'reps'],
     'Dumbbell deadlift': ['Soft knees, flat back. Tip forward from the hips, then stand tall.', 'reps'],
     'Deep squat hold': ['Sink as low as is comfortable, holding something for balance.', 'time'],
     // pull-up path
-    'Supported hang': ['Hold the bar with your feet staying on the floor. Take only as much weight as is comfortable.', 'time'],
-    'Shoulder pulls': ['Hang with straight arms. Draw your shoulders down, then relax.', 'reps'],
-    'Slow lowering': ['Step up so your chin is over the bar, then lower as slowly as you can.', 'reps'],
-    'Band-assisted pull-up': ['Knee or foot in the band. Pull your chin over the bar, lower slowly.', 'reps'],
+    'Band hang': ['From a sturdy step, hold the bar, put a knee in the band and let it carry some of your weight. Step back down onto it.', 'time'],
+    'Shoulder pulls': ['Knee in the band, arms straight. Draw your shoulders down, then relax.', 'reps'],
+    'Slow lowering': ['Knee in the band. Step up so your chin is over the bar, then lower as slowly as you can.', 'reps'],
+    'Band-assisted pull-up': ['Knee in the band. Pull your chin over the bar, lower slowly.', 'reps'],
     // jumping path
     'Gentle bounces': ['Bounce lightly, toes barely leaving the floor.', 'time'],
     'Small hops': ['Small two-foot hops. Land quietly with soft knees.', 'time'],
@@ -61,13 +61,13 @@
   // Three different strength days per phase, for variety.
   const STRENGTH = [
     [
-      ['Bench sit-to-stand', 'One-arm dumbbell row', 'Glute bridge', 'Dead bug', 'Supported hang'],
-      ['Reverse lunge', 'Seated dumbbell press', 'Bird dog', 'Glute bridge', 'Supported hang'],
-      ['Bench sit-to-stand', 'Dumbbell deadlift', 'Dead bug', 'Bird dog', 'Supported hang'],
+      ['Bench sit-to-stand', 'One-arm dumbbell row', 'Glute bridge', 'Dead bug', 'Band hang'],
+      ['Reverse lunge', 'Seated dumbbell press', 'Bird dog', 'Glute bridge', 'Band hang'],
+      ['Bench sit-to-stand', 'Dumbbell deadlift', 'Dead bug', 'Bird dog', 'Band hang'],
     ],
     [
       ['Bodyweight squat', 'One-arm dumbbell row', 'Push-up', 'Dead bug', 'Shoulder pulls'],
-      ['Reverse lunge', 'Seated dumbbell press', 'Glute bridge', 'Bird dog', 'Supported hang'],
+      ['Reverse lunge', 'Seated dumbbell press', 'Glute bridge', 'Bird dog', 'Band hang'],
       ['Dumbbell deadlift', 'Push-up', 'One-arm dumbbell row', 'Deep squat hold', 'Shoulder pulls'],
     ],
     [
@@ -91,7 +91,7 @@
     ['pushups', 'Knee push-ups in one go'],
     ['plank', 'Plank hold (seconds)'],
     ['sitstand', 'Sit-to-stands in 30 seconds'],
-    ['hang', 'Hang, feet touching floor (seconds)'],
+    ['hang', 'Band hang (seconds)'],
   ];
 
   const fresh = (today) => ({
@@ -110,9 +110,12 @@
     return !!last && daysBetween(last.date, today) >= 7;
   }
 
+  // Exercises where the count is for each side.
+  const EACH = { 'One-arm dumbbell row': 'each arm', 'Reverse lunge': 'each leg', 'Dead bug': 'each side' };
+
   function make(name, amount) {
     const [how, kind] = EXERCISES[name];
-    return { name, how, kind, amount };
+    return { name, how, kind, amount, each: EACH[name] || '' };
   }
 
   function morning(state, today, pushupsOnly) {
@@ -141,7 +144,7 @@
     const names = [...STRENGTH[state.phase - 1][strengthDay(state)]]
       .sort((a, b) => ON_FLOOR.includes(a) - ON_FLOOR.includes(b));
     const list = names.map((n) => {
-      if (n === 'Supported hang') return make(n, hang);
+      if (n === 'Band hang') return make(n, hang);
       if (n === 'Slow lowering') return make(n, clamp(3 + level, 2, 6));
       return make(n, EXERCISES[n][1] === 'reps' ? reps : secs);
     });

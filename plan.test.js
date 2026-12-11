@@ -85,6 +85,13 @@ test('every video clip belongs to a flow move', () => {
   for (const [start, end] of Object.values(V.CLIPS)) assert.ok(start < end && end < 64);
 });
 
+test('dead bugs are counted, and one-sided moves say so', () => {
+  const main = P.strength(P.fresh(START), START).main;
+  const find = (n) => main.find((e) => e.name === n);
+  assert.deepStrictEqual([find('Dead bug').kind, find('Dead bug').each], ['reps', 'each side']);
+  assert.strictEqual(find('One-arm dumbbell row').each, 'each arm');
+});
+
 test('streak counts days in a row', () => {
   const s = P.fresh(START);
   assert.strictEqual(P.streak(s, START), 0);

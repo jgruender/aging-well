@@ -2,6 +2,8 @@
   'use strict';
   const KEY = 'calisthenics.v2';
   const TEST_KEY = 'calisthenics.test';
+  const VERSION = 6; // matches the number in sw.js
+  const REST = 12; // seconds between strength exercises
   const app = document.getElementById('app');
 
   // Test mode works on a throwaway copy, so real progress is never touched.
@@ -89,7 +91,7 @@
     window.scrollTo(0, 0);
   }
 
-  const amountText = (e) => (e.kind === 'reps' ? `${e.amount} reps` : `${e.amount} sec`);
+  const amountText = (e) => (e.kind === 'reps' ? `${e.amount} ${e.each || 'reps'}` : `${e.amount} sec`);
   const doneToday = (type) => !test && state.log.some((l) => l.date === today() && l.type === type);
 
   // ---------- welcome ----------
@@ -132,7 +134,7 @@
         button('Short on time? Just push-ups', () => startMorning(true), 'link')),
       type === 'strength' ? strengthCard() : cardioCard(),
       button(type === 'strength' ? 'Walk or dance instead' : 'Do a strength session instead',
-        type === 'strength' ? cardio : strengthPreview, 'link'),
+        type === 'strength' ? cardio : strengthPreview, 'dim'),
       el('div', { class: 'stats' },
         stat(Plan.streak(state, today()), 'day streak'),
         stat(state.log.filter((l) => l.type === 'strength').length, 'strength'),
@@ -190,7 +192,7 @@
     const main = [false, true].flatMap((floor) => {
       const group = w.main.filter((e) => Plan.ON_FLOOR.includes(e.name) === floor);
       return Array.from({ length: w.rounds }, (_, r) =>
-        group.map((e) => Object.assign({}, e, { note: `Round ${r + 1} of ${w.rounds}`, rest: 30 }))).flat();
+        group.map((e) => Object.assign({}, e, { note: `Round ${r + 1} of ${w.rounds}`, rest: REST }))).flat();
     });
     const list = [...w.first, ...main, ...w.last];
     const steps = [];
@@ -238,7 +240,7 @@
     }
 
     function exercise(e) {
-      const label = el('small', null, e.kind === 'reps' ? 'reps' : 'seconds');
+      const label = el('small', null, e.kind === 'reps' ? e.each || 'reps' : 'seconds');
       const big = el('div', { class: 'big compact' }, String(e.amount), label);
       const cue = el('p', { class: 'cue' });
       const demo = demonstration(e.name, cue);
@@ -396,9 +398,11 @@
         button(DemoVideo.has() ? 'Replace video' : 'Add your video', () => DemoVideo.choose(progress)),
         DemoVideo.has() ? button('Remove video', () => DemoVideo.remove().then(progress), 'link') : null),
 
-      el('a', { href: 'samples.html', class: 'small' }, 'See every exercise'),
-      button('Backup', backup, 'link'),
-      test ? button('Exit test mode', endTest, 'link') : button('Turn on test mode', startTest, 'link'),
+      button('See every exercise', () => { location.href = 'samples.html'; }, 'dim'),
+      test ? button('Exit test mode', endTest, 'dim') : button('Turn on test mode', startTest, 'dim'),
+      button('Backup', backup, 'dim'),
+      small(`Version ${VERSION}`),
+      button('Get the latest version', update, 'link'),
       bottom(button('Back to today', home, 'primary')),
     );
   }
@@ -477,6 +481,16 @@
   function releaseScreen() {
     if (wakeLock) wakeLock.release().catch(() => {});
     wakeLock = null;
+  }
+
+  // Throw away the saved copy of the app (not your progress or video) and reload.
+  async function update() {
+    if (!navigator.onLine) return alert('Connect to the internet first.');
+    const keys = await caches.keys();
+    await Promise.all(keys.filter((k) => k.startsWith('calisthenics-')).map((k) => caches.delete(k)));
+    const worker = await navigator.serviceWorker.getRegistration();
+    if (worker) await worker.update().catch(() => {});
+    location.reload();
   }
 
   // ---------- backup ----------

@@ -72,3 +72,4 @@ input { width: 90px; background: var(--card); color: var(--text); border: 0; bor
 button.swap { align-self: flex-start; background: none; padding: 0; color: var(--accent); font-size: 14px; font-weight: 500; text-decoration: underline; }
 [hidden] { display: none !important; }
 .testing { border: 2px dashed var(--accent); font-size: 14px; }
+button.dim { background: var(--card); color: var(--muted); }

@@ -410,21 +410,20 @@
 
   // ---------- bar moves ----------
   const BAR = 1.92;
-  // shoulderY: how high the body is pulled. knees: 'floor' keeps feet down, 'tuck' lifts them.
-  function onBar(shoulderY, feet) {
+  // shoulderY: how high the body is pulled. The bar is high, so the feet never reach the floor;
+  // one knee rests in the band.
+  function onBar(shoulderY) {
     const hip = [0, shoulderY - 0.5, 0];
     return body({
       hip,
-      leg: (s) => (feet === 'floor'
-        ? { ankle: [s * 0.13, 0.08, 0.1], toe: [s * 0.14, 0.035, 0.27] }
-        : { ankle: [s * 0.11, hip[1] - 0.62, -0.36], pole: [0, -0.3, 1] }),
+      leg: (s) => ({ ankle: [s * 0.11, hip[1] - 0.62, -0.36], pole: [0, -0.3, 1] }),
       arm: (s) => ({ hand: [s * 0.3, BAR, 0], pole: [s, -0.5, 0.35] }),
     });
   }
-  const supportedHang = (p) => onBar(1.33 + 0.008 * Math.sin(p * Math.PI * 2), 'floor');
-  const shoulderPulls = (p) => onBar(lerp(1.33, 1.41, p), 'floor');
-  const slowLowering = (p) => onBar(lerp(1.82, 1.38, p), 'tuck');
-  const bandPullUp = (p) => onBar(lerp(1.38, 1.82, p), 'tuck');
+  const bandHang = (p) => onBar(1.34 + 0.008 * Math.sin(p * Math.PI * 2));
+  const shoulderPulls = (p) => onBar(lerp(1.34, 1.42, p));
+  const slowLowering = (p) => onBar(lerp(1.82, 1.38, p));
+  const bandPullUp = (p) => onBar(lerp(1.38, 1.82, p));
 
   // ---------- jumps ----------
   function squatHop(p) {
@@ -448,12 +447,15 @@
     [add(hand, along_), add(hand, along_), 0.058, 0.058, WEIGHT],
   ];
   const twoDumbbells = (j) => dumbbell(j.handL).concat(dumbbell(j.handR));
-  const pullBar = () => [
-    [[-0.55, BAR, 0], [0.55, BAR, 0], 0.022, 0.022, GEAR],
-    [[-0.55, BAR, 0], [-0.55, 0.02, 0], 0.018, 0.018, GEAR],
-    [[0.55, BAR, 0], [0.55, 0.02, 0], 0.018, 0.018, GEAR],
+  // A bar fixed to an overhead beam, with the assistance band looped round one knee.
+  const WOOD = [150, 118, 84];
+  const band = (j) => [
+    [[-0.7, BAR + 0.2, 0], [0.7, BAR + 0.2, 0], 0.05, 0.05, WOOD],
+    [[-0.5, BAR, 0], [0.5, BAR, 0], 0.022, 0.022, GEAR],
+    [[-0.5, BAR, 0], [-0.5, BAR + 0.2, 0], 0.018, 0.018, GEAR],
+    [[0.5, BAR, 0], [0.5, BAR + 0.2, 0], 0.018, 0.018, GEAR],
+    [[0, BAR, 0], j.kneeR, 0.012, 0.012, [235, 120, 90]],
   ];
-  const band = (j) => pullBar().concat([[[0, BAR, 0], j.kneeR, 0.012, 0.012, [235, 120, 90]]]);
 
   // ---------- catalogue ----------
   // kind: 'rep' goes there and back with pauses, 'cycle' loops smoothly.
@@ -491,9 +493,9 @@
     }),
     'Dumbbell deadlift': rep(deadlift, ['Tip from the hips', 'Stand tall'], { gear: twoDumbbells }),
     'Deep squat hold': cycle(deepSquat, 4, 'Sink and breathe'),
-    'Supported hang': cycle(supportedHang, 4, 'Feet stay down', { gear: pullBar }),
-    'Shoulder pulls': rep(shoulderPulls, ['Shoulders down', 'Relax'], { gear: pullBar }),
-    'Slow lowering': rep(slowLowering, ['Lower as slowly as you can', 'Step back up'], { gear: pullBar, period: 5 }),
+    'Band hang': cycle(bandHang, 4, 'Let the band help', { gear: band }),
+    'Shoulder pulls': rep(shoulderPulls, ['Shoulders down', 'Relax'], { gear: band }),
+    'Slow lowering': rep(slowLowering, ['Lower as slowly as you can', 'Step back up'], { gear: band, period: 5 }),
     'Band-assisted pull-up': rep(bandPullUp, ['Pull up', 'Lower slowly'], { gear: band }),
     'Gentle bounces': cycle((p) => rise(Math.abs(Math.sin(p * Math.PI * 2)) * 0.05, Math.abs(Math.sin(p * Math.PI * 2)) * 0.015), 1.2, 'Light and easy'),
     'Small hops': cycle((p) => {

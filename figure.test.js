@@ -30,7 +30,7 @@ test('limbs keep their length and nothing goes through the floor', () => {
 });
 
 test('hands stay on the bar and the floor where they should', () => {
-  for (const name of ['Supported hang', 'Shoulder pulls', 'Slow lowering', 'Band-assisted pull-up', 'Push-up', 'Knee push-up', 'Wide knee push-up', 'Close knee push-up', 'Pike push-up']) {
+  for (const name of ['Band hang', 'Shoulder pulls', 'Slow lowering', 'Band-assisted pull-up', 'Push-up', 'Knee push-up', 'Wide knee push-up', 'Close knee push-up', 'Pike push-up']) {
     const a = F.MOVES[name].pose(0).handL;
     const b = F.MOVES[name].pose(1).handL;
     assert.ok(dist(a, b) < 0.03, `${name} hand moves ${dist(a, b).toFixed(3)}`);

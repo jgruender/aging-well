@@ -2,7 +2,7 @@
   'use strict';
   const KEY = 'calisthenics.v3'; // a new name starts everyone from zero
   const TEST_KEY = 'calisthenics.test.v3';
-  const VERSION = 18; // matches the number in sw.js
+  const VERSION = 19; // matches the number in sw.js
   const REST = 12; // seconds between strength exercises
   const app = document.getElementById('app');
 
@@ -94,7 +94,30 @@
 
   // The five sections along the bottom. `view` is the one on screen, so cards can redraw it.
   let view = null;
-  const redraw = () => (view || home)();
+  const goBack = () => (view || home)();
+  // Redraws the current section where you were, so a tap never throws you back to the top.
+  const redraw = () => { const y = window.scrollY; goBack(); window.scrollTo(0, y); };
+
+  // A small confirmation with Undo. `change` edits the data; Undo puts everything back as it was.
+  let toastTimer = null;
+  function logged(message, change) {
+    const before = JSON.stringify(state);
+    change();
+    save();
+    redraw();
+    toast(message, () => { state = JSON.parse(before); save(); redraw(); });
+  }
+  function toast(message, undo) {
+    clearTimeout(toastTimer);
+    document.getElementById('toast')?.remove();
+    const note = el('div', { id: 'toast', role: 'status', class: app.classList.contains('has-tabs') ? 'toast above-tabs' : 'toast' },
+      el('span', null, message),
+      el('button', { onclick: () => { clearTimeout(toastTimer); note.remove(); undo(); } }, 'Undo'));
+    document.body.append(note);
+    toastTimer = setTimeout(() => note.remove(), 5000);
+  }
+
+  const backBar = (go, label = 'Back') => el('button', { class: 'back', onclick: go }, `‹ ${label}`);
   const TABS = [
     ['today', 'Today', 'sun', () => home()],
     ['move', 'Move', 'person', () => moveTab()],
@@ -150,6 +173,12 @@
   }
 
   // ---------- today ----------
+  function greeting(morningDone) {
+    const h = new Date().getHours();
+    if (h < 12) return morningDone ? 'Nice work this morning' : 'Good morning';
+    return h < 18 ? 'Good afternoon' : 'Good evening';
+  }
+
   function home() {
     releaseScreen();
     if (!state) return welcome();
@@ -161,7 +190,7 @@
     shell('today',
       test ? testPanel() : null,
       small(`${new Date(today() + 'T12:00:00').toLocaleDateString(undefined, { weekday: 'long', month: 'short', day: 'numeric' })} · ${phase.months}: ${phase.name}`),
-      titleRow(morningDone ? 'Nice work this morning' : 'Good morning'),
+      titleRow(greeting(morningDone)),
       Plan.comingBack(state, today()) ? muted('Welcome back. We’ll ease in today.') : null,
       weekStrip(),
       el('div', { class: 'card' },
@@ -188,7 +217,7 @@
       titleRow('Movement'),
       weekStrip(),
       el('div', { class: 'stats' },
-        stat(Plan.streak(state, today()), 'day streak'),
+        stat(new Set(state.log.filter((l) => !l.test && Plan.daysBetween(l.date, today()) >= 0 && Plan.daysBetween(l.date, today()) < 7).map((l) => l.date)).size, 'active days this week'),
         stat(state.log.filter((l) => l.type === 'strength').length, 'strength'),
         stat(state.log.reduce((s, l) => s + l.minutes, 0), 'minutes')),
       el('div', { class: 'card' },
@@ -239,7 +268,7 @@
   }
 
   function strengthPreview() {
-    show(el('h1', null, 'Strength'), strengthCard(), bottom(button('Back', home, 'link')));
+    show(backBar(home), el('h1', null, 'Strength'), strengthCard());
   }
 
   // ---------- sessions ----------
@@ -458,6 +487,7 @@
     const form = () => {
       drawChoices();
       show(
+        backBar(home),
         el('h1', null, 'Walk or dance'),
         muted(goal ? `About ${goal} minutes at a pace where you can still talk.` : 'No target this month. Fill in either one, or both.'),
         choices,
@@ -473,8 +503,7 @@
             if (d) entry.distance = d;
             record(entry);
             home();
-          }, 'primary'),
-          button('Back', home, 'link')),
+          }, 'primary')),
       );
     };
 
@@ -522,6 +551,7 @@
     gear.innerHTML = icon('gear', 26);
 
     show(
+      backBar(moveTab),
       el('div', { class: 'title' }, el('h1', null, 'My progress'), gear),
 
       el('h2', null, `${phase.months}: ${phase.name}`),
@@ -540,8 +570,6 @@
 
       el('h2', null, 'Walks and dances'),
       cardioHistory(),
-
-      bottom(button('Back', moveTab, 'primary')),
     );
   }
 
@@ -579,6 +607,7 @@
     testRow.setAttribute('aria-checked', String(!!test));
 
     show(
+      backBar(goBack),
       el('h1', null, 'Settings'),
 
       el('h2', null, 'Your video'),
@@ -609,7 +638,6 @@
         setting('refresh', 'Get the latest version', null, update)),
 
       el('p', { class: 'muted small version' }, `Version ${VERSION}`),
-      bottom(button('Done', redraw, 'primary')),
     );
   }
 
@@ -712,14 +740,13 @@
     }
     const p = Sleep.pending(state, Date.now());
     const last = Sleep.get(state, today());
-    const screensOff = () => { Sleep.screensOff(state, nowTime(), Date.now()); save(); redraw(); };
-    const goingToSleep = () => { Sleep.start(state, nowTime(), Date.now()); save(); redraw(); };
+    const screensOff = () => logged(`Screens off at ${Sleep.clock(nowTime())}`, () => Sleep.screensOff(state, nowTime(), Date.now()));
+    const goingToSleep = () => logged(`Going to sleep at ${Sleep.clock(nowTime())}`, () => Sleep.start(state, nowTime(), Date.now()));
     const awake = () => {
-      const night = Sleep.wake(state, today(), nowTime(), Date.now());
-      save();
-      if (night) redraw(); else sleepLog(nowTime(), 'No bedtime was saved. Set when you went to bed.');
+      if (!Sleep.pending(state, Date.now()) || !Sleep.pending(state, Date.now()).bed) return sleepLog(nowTime(), 'No bedtime was saved. Set when you went to bed.');
+      logged('Good morning. Night saved', () => Sleep.wake(state, today(), nowTime(), Date.now()));
     };
-    const cancel = button('Cancel', () => { Sleep.cancel(state); save(); redraw(); }, 'link');
+    const cancel = button('Cancel', () => logged('Cancelled', () => Sleep.cancel(state)), 'link');
 
     if (p && p.bed) {
       return el('div', { class: 'card' },
@@ -772,6 +799,7 @@
       Array.from({ length: Sleep.STEPS }, (_, i) => el('i', { class: plan && i + 1 < plan.phase ? 'done' : plan && i + 1 === plan.phase ? 'next' : '' })));
 
     show(
+      backBar(goBack),
       el('h1', null, 'Sleep plan'),
       muted('Wake at 9:00 every day, and go to bed at your own time each night. Twelve small steps of about two weeks, 15 minutes at a time. Waking earlier comes first. Screens go off 45 minutes before bed by the end.'),
       plan ? [
@@ -796,9 +824,8 @@
       plan && plan.phase > 1 ? button('Go back a step', change(plan.phase - 1), 'link') : null,
       !plan ? [
         el('div', { class: 'card' }, small('Your goals: Mon, Tue and Sun at 12:00 AM. Wed to Fri at 1:30 AM. Sat at 12:30 AM. A night counts for the evening it starts on.')),
-        button('Start my sleep plan', () => { Sleep.startPlan(state, today()); save(); redraw(); }, 'primary'),
-      ] : null,
-      bottom(button('Back', redraw, 'link')));
+        button('Start my sleep plan', () => { Sleep.startPlan(state, today()); save(); goBack(); }, 'primary'),
+      ] : null);
   }
 
   function sleepLog(wakeNow, note) {
@@ -815,6 +842,7 @@
     bed.input.oninput = wake.input.oninput = update;
     update();
     show(
+      backBar(goBack),
       el('h1', null, 'Last night'),
       muted(note || `${planLine(plan).replace('Tonight', 'Plan')}. Set the times that actually happened.`),
       el('div', { class: 'card' }, bed.row, wake.row, screens.row, total),
@@ -824,10 +852,9 @@
         if (screens.input.value) entry.screens = screens.input.value;
         Sleep.set(state, today(), entry);
         save();
-        redraw();
+        goBack();
       }, 'primary'),
-      last ? button('Remove this night', () => { Sleep.set(state, today(), null); save(); redraw(); }) : null,
-      bottom(button('Back', redraw, 'link')));
+      last ? button('Remove this night', () => { Sleep.set(state, today(), null); save(); goBack(); }) : null);
   }
 
   // ---------- hydration ----------
@@ -840,7 +867,7 @@
       el('div', { class: 'adjust' },
         el('button', { class: 'minus', 'aria-label': `One less ${label.toLowerCase()}`, onclick: () => change(kind, -1) }, '−'),
         el('button', { class: 'plus', 'aria-label': `Add ${label.toLowerCase()}`, onclick: () => change(kind, 1) }, '+')));
-    const change = (kind, n) => { Hydration.add(state, today(), kind, n); save(); redraw(); };
+    const change = (kind, n) => logged(`${kind === 'tea' ? 'Tea' : 'Water'}: ${Math.max(0, day[kind] + n)}`, () => Hydration.add(state, today(), kind, n));
     return el('div', { class: 'card' },
       el('p', null, el('b', null, 'Drinks today')),
       el('div', { class: 'drinks' }, drink('water', 'Water'), drink('tea', 'Tea')),
@@ -864,7 +891,7 @@
   function mealCards() {
     const date = today();
     const list = Meals.slots(state.meals, date);
-    const log = (i, value) => { Meals.set(state.meals, date, i, value); save(); redraw(); };
+    const log = (i, value) => logged(value ? `${list[i].label} logged` : 'Meal cleared', () => Meals.set(state.meals, date, i, value));
 
     const card = (slot, i) => {
       const done = Meals.entry(state.meals, date, i);
@@ -989,6 +1016,7 @@
     const box = el('textarea', { 'aria-label': 'Meal plan', placeholder: 'Mon\nBreakfast: …\nLunch: …\nSnack:' });
     box.value = state.meals ? Meals.format(state.meals.plan) : '';
     show(
+      backBar(back),
       el('h1', null, 'Meal plan'),
       muted('Paste your plan, one day at a time: the day name on its own line, then lines like “Lunch: soup”. Leave a snack blank to fill it in when you eat it.'),
       small('The plan is saved only on this phone. It is never uploaded.'),
@@ -1002,8 +1030,7 @@
       }, 'primary'),
       state.meals ? button('Remove plan and history', () => {
         if (confirm('Remove the meal plan and everything you logged?')) { delete state.meals; save(); back(); }
-      }) : null,
-      bottom(button('Back', back, 'link')));
+      }) : null);
   }
 
   // ---------- backup ----------
@@ -1011,6 +1038,7 @@
     const box = el('textarea', { 'aria-label': 'Backup text' });
     box.value = state ? JSON.stringify(state) : '';
     show(
+      backBar(state ? settings : home),
       el('h1', null, 'Backup'),
       muted('Copy this text and keep it somewhere safe. To restore, paste it here and tap Restore.'),
       box,
@@ -1023,7 +1051,6 @@
         save();
         home();
       }),
-      bottom(button('Back', state ? settings : home, 'link')),
     );
   }
 

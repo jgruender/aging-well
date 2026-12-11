@@ -1,0 +1,244 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex">
+<title>Aging Well: Today mockup</title>
+<style>
+  /* A design mockup only: sample data, nothing here is saved or connected to the real app. */
+  :root {
+    --bg: #101518; --surface: #192024; --raised: #222b30; --text: #eef3f0; --muted: #9fb0aa; --line: #2b363b;
+    --move: #9ad06a; --eat: #f2b863; --drink: #72bdf0; --sleep: #a99bff; --on: #0f1519;
+  }
+  body.light {
+    --bg: #f5f2ea; --surface: #fffdf8; --raised: #efeadf; --text: #1f2a26; --muted: #66736d; --line: #e3ddd0;
+    --move: #3f7d2c; --eat: #b8741a; --drink: #1f78b4; --sleep: #5b4fc9; --on: #ffffff;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html { font: 17px -apple-system, system-ui, sans-serif; font: -apple-system-body; }
+  body { background: #070a0c; color: var(--text); font-family: -apple-system, system-ui, sans-serif; line-height: 1.4; -webkit-tap-highlight-color: transparent; }
+  body.light { background: #d9d4c7; }
+  button { font: inherit; border: 0; cursor: pointer; color: inherit; background: none; touch-action: manipulation; }
+
+  .controls { max-width: 430px; margin: 0 auto; padding: 12px 12px 8px; display: flex; flex-wrap: wrap; gap: 6px; font-size: .8rem; color: #9fb0aa; align-items: center; }
+  .controls b { width: 100%; font-weight: 600; letter-spacing: .04em; text-transform: uppercase; font-size: .7rem; }
+  .controls button { padding: 7px 12px; border-radius: 999px; background: #1d262b; color: #dbe5e1; font-size: .8rem; min-height: 36px; }
+  .controls button.on { background: #eef3f0; color: #101518; }
+
+  .phone { position: relative; max-width: 430px; min-height: 100dvh; margin: 0 auto; background: var(--bg); overflow: hidden; }
+  @media (min-width: 500px) { .phone { min-height: 820px; height: 820px; border-radius: 36px; border: 8px solid #1d262b; margin-bottom: 24px; } .scroll { height: 804px; } }
+  .scroll { height: 100dvh; overflow-y: auto; padding: 22px 18px 120px; display: flex; flex-direction: column; gap: 14px; }
+  @media (min-width: 500px) { .scroll { height: 804px; } }
+
+  .top { display: flex; justify-content: space-between; align-items: flex-start; }
+  .date { color: var(--muted); font-size: .85rem; letter-spacing: .02em; }
+  h1 { font-size: 1.7rem; line-height: 1.15; font-weight: 700; margin-top: 2px; }
+  .gear { width: 44px; height: 44px; display: grid; place-items: center; color: var(--muted); margin: -6px -10px 0 0; }
+
+  /* the one thing to do now */
+  .hero { border-radius: 24px; padding: 20px; background: color-mix(in srgb, var(--accent) 16%, var(--surface)); border: 1px solid color-mix(in srgb, var(--accent) 35%, transparent); display: flex; flex-direction: column; gap: 10px; }
+  .kicker { display: flex; align-items: center; gap: 8px; color: var(--accent); font-weight: 600; font-size: .85rem; letter-spacing: .04em; text-transform: uppercase; }
+  .hero h2 { font-size: 1.45rem; line-height: 1.2; font-weight: 700; }
+  .hero p { color: var(--muted); font-size: .95rem; }
+  .big-time { font-size: 2.2rem; font-weight: 800; font-variant-numeric: tabular-nums; line-height: 1.1; }
+  .primary { background: var(--accent); color: var(--on); border-radius: 16px; min-height: 52px; font-weight: 700; font-size: 1.05rem; padding: 0 18px; }
+  .quiet { color: var(--muted); min-height: 44px; font-size: .95rem; }
+
+  .label { color: var(--muted); font-size: .8rem; font-weight: 600; letter-spacing: .06em; text-transform: uppercase; margin: 4px 2px -4px; }
+  .list { background: var(--surface); border-radius: 20px; overflow: hidden; border: 1px solid var(--line); }
+  .row { display: flex; align-items: center; gap: 14px; padding: 14px 16px; min-height: 68px; }
+  .row + .row { border-top: 1px solid var(--line); }
+  .badge { flex: none; width: 42px; height: 42px; border-radius: 13px; display: grid; place-items: center; background: color-mix(in srgb, var(--accent) 18%, transparent); color: var(--accent); }
+  .row .text { flex: 1; min-width: 0; }
+  .row b { display: block; font-weight: 600; }
+  .row small { display: block; color: var(--muted); font-size: .88rem; }
+  .row .check { color: var(--accent); font-weight: 700; }
+  .chev { color: var(--muted); font-size: 1.4rem; line-height: 1; }
+  .stepper { display: flex; gap: 6px; }
+  .stepper button { width: 44px; height: 44px; border-radius: 14px; background: var(--raised); font-size: 1.3rem; }
+  .stepper button.plus { background: var(--accent); color: var(--on); font-weight: 700; }
+
+  .tabs { position: absolute; left: 0; right: 0; bottom: 0; display: flex; background: color-mix(in srgb, var(--surface) 92%, transparent); backdrop-filter: blur(12px); border-top: 1px solid var(--line); padding-bottom: env(safe-area-inset-bottom); }
+  .tab { flex: 1; display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 9px 0 10px; color: var(--muted); font-size: .75rem; font-weight: 600; min-height: 56px; }
+  .tab.on { color: var(--text); }
+  .tab.on svg { color: var(--text); }
+
+  .toast { position: absolute; left: 14px; right: 14px; bottom: 78px; display: flex; justify-content: space-between; align-items: center; padding: 4px 6px 4px 16px; border-radius: 14px; background: #2f3b45; color: #eef3f0; box-shadow: 0 8px 28px rgba(0,0,0,.4); font-size: .95rem; animation: rise .2s ease-out; z-index: 20; }
+  .toast button { color: #9ad06a; padding: 10px 14px; font-weight: 600; }
+  @keyframes rise { from { opacity: 0; transform: translateY(8px); } }
+
+  .backdrop { position: absolute; inset: 0; background: rgba(0,0,0,.5); z-index: 30; animation: fade .2s; }
+  .sheet { position: absolute; left: 0; right: 0; bottom: 0; background: var(--surface); border-radius: 28px 28px 0 0; padding: 10px 20px 28px; z-index: 31; display: flex; flex-direction: column; gap: 14px; animation: up .25s ease-out; }
+  .grab { width: 40px; height: 5px; border-radius: 3px; background: var(--line); align-self: center; }
+  .sheet h3 { font-size: 1.3rem; }
+  .sheet .sub { color: var(--muted); margin-top: -10px; font-size: .95rem; }
+  .chips { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+  .chip { min-height: 56px; border-radius: 16px; background: var(--raised); font-weight: 600; border: 2px solid transparent; }
+  .chip.on { border-color: var(--accent); background: color-mix(in srgb, var(--accent) 18%, var(--raised)); }
+  .opt { display: flex; justify-content: space-between; align-items: center; min-height: 48px; padding: 0 4px; color: var(--muted); }
+  .opt input, .opt select { background: var(--raised); color: var(--text); border: 0; border-radius: 10px; padding: 10px 12px; font: inherit; }
+  @keyframes up { from { transform: translateY(40px); opacity: 0; } }
+  @keyframes fade { from { opacity: 0; } }
+  [hidden] { display: none !important; }
+  /* On a real phone the page itself scrolls and the bars are fixed to the screen. */
+  @media (max-width: 499px) {
+    .phone { overflow: visible; }
+    .scroll { height: auto; overflow: visible; }
+    .tabs, .toast, .backdrop, .sheet { position: fixed; }
+    .toast { bottom: calc(env(safe-area-inset-bottom) + 76px); }
+  }
+  @media (prefers-reduced-motion: reduce) { * { animation: none !important; } }
+</style>
+</head>
+<body>
+<div class="controls">
+  <b>Mockup controls</b>
+  <button data-s="morning" class="on">Morning 9:20 AM</button>
+  <button data-s="midday">Midday 1:05 PM</button>
+  <button data-s="evening">Evening 8:40 PM</button>
+  <button data-s="night">Late night 2:15 AM</button>
+  <button data-theme="dark" class="on">Dark</button>
+  <button data-theme="light">Light</button>
+</div>
+
+<div class="phone">
+  <div class="scroll" id="screen"></div>
+  <nav class="tabs" id="tabs"></nav>
+</div>
+
+<script>
+(() => {
+  const I = {
+    sun: '<circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M2 12h2M20 12h2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/>',
+    move: '<circle cx="12" cy="5" r="2.5"/><path d="M5 10h14M12 10v5m0 0-4 6m4-6 4 6"/>',
+    eat: '<path d="M7 3v8M4 3v5a3 3 0 0 0 6 0V3M7 11v10M17 21V3c-2 1-3.5 4-3.5 8h3.5"/>',
+    drink: '<path d="M12 3s6 6.5 6 11a6 6 0 0 1-12 0c0-4.5 6-11 6-11z"/>',
+    sleep: '<path d="M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5z"/>',
+    chart: '<path d="M5 20V11M12 20V4M19 20v-6"/>',
+    gear: '<circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M4.2 4.2l2.1 2.1M17.7 17.7l2.1 2.1M2 12h3M19 12h3M4.2 19.8l2.1-2.1M17.7 6.3l2.1-2.1"/>',
+  };
+  const svg = (n, s = 22) => `<svg viewBox="0 0 24 24" width="${s}" height="${s}" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${I[n]}</svg>`;
+  const COLOR = { move: 'var(--move)', eat: 'var(--eat)', drink: 'var(--drink)', sleep: 'var(--sleep)' };
+
+  // Sample data only.
+  const state = {
+    scene: 'morning',
+    meals: { done: 1, next: 'Lunch', nextText: 'Cheese pizza, 2 slices' },
+    water: 4, tea: 1,
+    night: 'idle', // idle | screens | asleep
+  };
+  const SCENES = {
+    morning: { time: '9:20 AM', greet: 'Good morning', date: 'Friday, Dec 11' },
+    midday: { time: '1:05 PM', greet: 'Good afternoon', date: 'Friday, Dec 11' },
+    evening: { time: '8:40 PM', greet: 'Good evening', date: 'Friday, Dec 11' },
+    night: { time: '2:15 AM', greet: 'Good evening', date: 'Friday, Dec 11' },
+  };
+
+  const $ = (s) => document.querySelector(s);
+  const html = (s) => { const t = document.createElement('template'); t.innerHTML = s.trim(); return t.content.firstChild; };
+
+  function hero() {
+    const s = state.scene;
+    if (s === 'night') {
+      if (state.night === 'screens') return { area: 'sleep', kicker: 'Winding down', title: 'Screens off since 2:15 AM', text: 'Bedtime plan is 2:45 AM. Go to bed when you are ready.', big: null, action: 'Going to sleep', go: () => { state.night = 'asleep'; toast('Going to sleep at 2:15 AM'); } };
+      if (state.night === 'asleep') return { area: 'sleep', kicker: 'Sleeping', title: 'Asleep since 2:46 AM', text: 'Sleep well. Tap when you are up.', action: 'I’m awake', go: () => { state.night = 'idle'; toast('Good morning. Night saved'); } };
+      return { area: 'sleep', kicker: 'Next up · screens off', title: 'Screens off at 2:30 AM', text: 'Your plan tonight: bed 2:45 AM, then wake 9:45 AM.', action: 'Screens off', go: () => { state.night = 'screens'; toast('Screens off at 2:15 AM'); } };
+    }
+    if (s === 'morning') return { area: 'move', kicker: 'Next up · morning routine', title: 'Flow, push-ups and plank', text: 'About 8 minutes. A short version is always fine.', action: 'Start', quiet: 'Just the push-ups', go: () => toast('Would open the morning routine') };
+    if (state.meals.next) return { area: 'eat', kicker: `Next up · ${state.meals.next.toLowerCase()}`, title: state.meals.nextText, text: s === 'midday' ? 'Planned for around 1:00 PM.' : 'Planned for around 8:00 PM.', action: 'Done', quiet: 'Ate something else', go: () => openSheet(), quietGo: () => openSheet(true) };
+    return { area: 'move', kicker: 'All meals logged', title: 'Strength A', text: 'About 15 minutes whenever you are ready.', action: 'Start', go: () => toast('Would open the workout') };
+  }
+
+  function rows() {
+    const s = state.scene;
+    const moveText = s === 'morning' ? 'Morning routine still to do' : s === 'midday' ? 'Morning routine done · strength later' : s === 'evening' ? 'Strength A is still open' : 'Morning routine done';
+    const sleepText = s === 'night' ? (state.night === 'idle' ? 'Tonight 2:45 AM · screens off 2:30' : state.night === 'screens' ? 'Screens off at 2:15 AM' : 'Asleep since 2:46 AM') : 'Last night 7h 05m · bed 2:50 AM';
+    const eatText = state.meals.next ? `${state.meals.done} of 4 · ${state.meals.next.toLowerCase()} next` : 'All 4 logged';
+    const done = { move: s === 'midday' || s === 'night', eat: !state.meals.next, sleep: s !== 'night' };
+    const row = (a, name, text, right) => `<div class="row" style="--accent:${COLOR[a]}"><span class="badge">${svg(a)}</span><span class="text"><b>${name}${done[a] ? ' <span class="check">✓</span>' : ''}</b><small>${text}</small></span>${right}</div>`;
+    return `
+      ${row('move', 'Move', moveText, '<span class="chev">›</span>')}
+      ${row('eat', 'Eat', eatText, '<span class="chev">›</span>')}
+      ${row('drink', 'Drink', `${state.water} water · ${state.tea} tea`, `<span class="stepper"><button class="minus" data-k="water" aria-label="One less water">−</button><button class="plus" data-k="water" aria-label="Add water">+</button></span>`)}
+      ${row('sleep', 'Sleep', sleepText, '<span class="chev">›</span>')}`;
+  }
+
+  function render() {
+    const sc = SCENES[state.scene]; const h = hero();
+    $('#screen').innerHTML = `
+      <div class="top"><div><div class="date">${sc.date}</div><h1>${sc.greet}</h1></div><button class="gear" aria-label="Settings">${svg('gear', 26)}</button></div>
+      <section class="hero" style="--accent:${COLOR[h.area]}">
+        <div class="kicker">${svg(h.area, 18)}<span>${h.kicker}</span></div>
+        <h2>${h.title}</h2>
+        <p>${h.text}</p>
+        <button class="primary" id="heroGo">${h.action}</button>
+        ${h.quiet ? `<button class="quiet" id="heroQuiet">${h.quiet}</button>` : ''}
+      </section>
+      <div class="label">Your day</div>
+      <div class="list">${rows()}</div>`;
+    $('#heroGo').onclick = h.go && (() => { h.go(); render(); });
+    if (h.quiet) $('#heroQuiet').onclick = () => (h.quietGo ? h.quietGo() : toast(h.quiet));
+    document.querySelectorAll('.stepper button').forEach((b) => b.onclick = () => {
+      const n = b.classList.contains('plus') ? 1 : -1; state.water = Math.max(0, state.water + n); toast(`Water: ${state.water}`); render();
+    });
+    $('#tabs').innerHTML = [['sun', 'Today', 1], ['move', 'Move'], ['eat', 'Eat'], ['sleep', 'Sleep'], ['chart', 'Week']]
+      .map(([i, l, on]) => `<button class="tab ${on ? 'on' : ''}">${svg(i, 24)}<span>${l}</span></button>`).join('');
+  }
+
+  let toastTimer;
+  function toast(msg) {
+    clearTimeout(toastTimer); document.querySelector('.toast')?.remove();
+    const t = html(`<div class="toast" role="status"><span>${msg}</span><button>Undo</button></div>`);
+    t.querySelector('button').onclick = () => t.remove();
+    $('.phone').append(t); toastTimer = setTimeout(() => t.remove(), 4000);
+  }
+
+  function openSheet(swap) {
+    let amount = 'right';
+    const phone = $('.phone');
+    const back = html('<div class="backdrop"></div>');
+    const sheet = html(`
+      <div class="sheet" style="--accent:var(--eat)" role="dialog" aria-label="Log meal">
+        <div class="grab"></div>
+        <h3>How was ${state.meals.next.toLowerCase()}?</h3>
+        <p class="sub">${state.meals.nextText}</p>
+        <div class="chips">
+          <button class="chip" data-a="little">Too little</button>
+          <button class="chip on" data-a="right">Just right</button>
+          <button class="chip" data-a="much">Too much</button>
+        </div>
+        <label class="opt"><span>Time eaten</span><input type="time" value="13:05"></label>
+        <label class="opt" ${swap ? '' : 'hidden'} id="swapRow"><span>Ate instead</span><select><option>Salad</option><option>Soup</option><option>Something else…</option></select></label>
+        <button class="primary" id="save" style="--accent:var(--eat)">Save</button>
+        ${swap ? '' : '<button class="quiet" id="swap">Ate something else</button>'}
+      </div>`);
+    const close = () => { back.remove(); sheet.remove(); };
+    back.onclick = close;
+    sheet.querySelectorAll('.chip').forEach((c) => c.onclick = () => { sheet.querySelectorAll('.chip').forEach((x) => x.classList.remove('on')); c.classList.add('on'); amount = c.dataset.a; });
+    const sw = sheet.querySelector('#swap'); if (sw) sw.onclick = () => { sheet.querySelector('#swapRow').hidden = false; sw.remove(); };
+    sheet.querySelector('#save').onclick = () => {
+      const was = state.meals.next; state.meals.done += 1;
+      if (state.meals.done >= 4) state.meals.next = null; else { state.meals.next = ['Lunch', 'Snack', 'Dinner'][Math.min(state.meals.done - 1, 2)] === was ? 'Dinner' : 'Dinner'; state.meals.nextText = 'Veggie burrito and nuggets'; }
+      close(); toast(`${was} logged`); render();
+    };
+    phone.append(back, sheet);
+  }
+
+  document.querySelectorAll('[data-s]').forEach((b) => b.onclick = () => {
+    state.scene = b.dataset.s; state.night = 'idle';
+    state.meals = state.scene === 'evening' ? { done: 2, next: 'Dinner', nextText: 'Veggie burrito and nuggets' } : { done: state.scene === 'morning' ? 1 : 1, next: state.scene === 'morning' ? 'Breakfast' : 'Lunch', nextText: state.scene === 'morning' ? 'Scrambled eggs with cheese' : 'Cheese pizza, 2 slices' };
+    if (state.scene === 'morning') state.meals.done = 0;
+    document.querySelectorAll('[data-s]').forEach((x) => x.classList.toggle('on', x === b));
+    render();
+  });
+  document.querySelectorAll('[data-theme]').forEach((b) => b.onclick = () => {
+    document.body.classList.toggle('light', b.dataset.theme === 'light');
+    document.querySelectorAll('[data-theme]').forEach((x) => x.classList.toggle('on', x === b));
+  });
+  state.meals = { done: 0, next: 'Breakfast', nextText: 'Scrambled eggs with cheese' };
+  render();
+})();
+</script>
+</body>
+</html>

@@ -2,7 +2,7 @@
   'use strict';
   const KEY = 'calisthenics.v3'; // a new name starts everyone from zero
   const TEST_KEY = 'calisthenics.test.v3';
-  const VERSION = 15; // matches the number in sw.js
+  const VERSION = 16; // matches the number in sw.js
   const REST = 12; // seconds between strength exercises
   const app = document.getElementById('app');
 
@@ -87,9 +87,42 @@
 
   function show(...kids) {
     clearInterval(ticker);
+    app.classList.remove('has-tabs');
     app.replaceChildren(...kids.flat(Infinity).filter(Boolean));
     window.scrollTo(0, 0);
   }
+
+  // The five sections along the bottom. `view` is the one on screen, so cards can redraw it.
+  let view = null;
+  const redraw = () => (view || home)();
+  const TABS = [
+    ['today', 'Today', 'sun', () => home()],
+    ['move', 'Move', 'person', () => moveTab()],
+    ['eat', 'Eat', 'meal', () => eatTab()],
+    ['sleep', 'Sleep', 'moon', () => sleepTab()],
+    ['week', 'Week', 'chart', () => weekTab()],
+  ];
+
+  function shell(active, ...kids) {
+    view = TABS.find((t) => t[0] === active)[3];
+    const bar = el('nav', { class: 'tabs', 'aria-label': 'Sections' }, TABS.map(([id, label, name, go]) => {
+      const b = el('button', { class: id === active ? 'tab on' : 'tab', onclick: go });
+      b.innerHTML = `${icon(name, 24)}<span>${label}</span>`;
+      if (id === active) b.setAttribute('aria-current', 'page');
+      return b;
+    }));
+    show(...kids, bar);
+    app.classList.add('has-tabs');
+  }
+
+  function titleRow(text) {
+    const gear = el('button', { class: 'icon-button', 'aria-label': 'Settings', onclick: settings });
+    gear.innerHTML = icon('gear', 26);
+    return el('div', { class: 'title' }, el('h1', null, text), gear);
+  }
+
+  const dateBack = (n) => new Date(Date.parse(today() + 'T12:00:00Z') - n * 86400000).toISOString().slice(0, 10);
+  const dayName = (date) => new Date(date + 'T12:00:00').toLocaleDateString(undefined, { weekday: 'short' });
 
   const amountText = (e) => (e.kind === 'reps' ? `${e.amount} ${e.each || 'reps'}` : `${e.amount} sec`);
   const doneToday = (type) => !test && state.log.some((l) => l.date === today() && l.type === type);
@@ -122,10 +155,10 @@
     const morningDone = doneToday('morning');
     const ready = Plan.readiness(state, today());
 
-    show(
+    shell('today',
       test ? testPanel() : null,
       small(`${new Date(today() + 'T12:00:00').toLocaleDateString(undefined, { weekday: 'long', month: 'short', day: 'numeric' })} · ${phase.months}: ${phase.name}`),
-      el('h1', null, morningDone ? 'Nice work this morning' : 'Good morning'),
+      titleRow(morningDone ? 'Nice work this morning' : 'Good morning'),
       Plan.comingBack(state, today()) ? muted('Welcome back. We’ll ease in today.') : null,
       weekStrip(),
       el('div', { class: 'card' },
@@ -139,13 +172,29 @@
       mealsCard(),
       drinksCard(),
       sleepCard(),
+      ready && ready.ready ? button('You’re ready for the next phase', progress, 'primary') : null,
+    );
+  }
+
+  // ---------- move ----------
+  function moveTab() {
+    const phase = Plan.PHASES[state.phase - 1];
+    const ready = Plan.readiness(state, today());
+    shell('move',
+      test ? testPanel() : null,
+      titleRow('Movement'),
+      weekStrip(),
       el('div', { class: 'stats' },
         stat(Plan.streak(state, today()), 'day streak'),
         stat(state.log.filter((l) => l.type === 'strength').length, 'strength'),
         stat(state.log.reduce((s, l) => s + l.minutes, 0), 'minutes')),
-      ready && ready.ready ? button('You’re ready for the next phase', progress, 'primary') : null,
-      bottom(button('My progress', progress)),
-    );
+      el('div', { class: 'card' },
+        el('p', null, el('b', null, `${phase.months}: ${phase.name}`)),
+        small(!ready ? 'You are in the final phase. Keep moving.' : ready.ready ? 'You look ready for the next phase.' : 'Keep building. Your progress shows what moves you up.'),
+        button('My progress', progress, ready && ready.ready ? 'primary' : '')),
+      el('h2', null, 'Walks and dances'),
+      cardioHistory(),
+      button('Log a walk or dance', cardio, 'dim'));
   }
 
   const stat = (n, label) => el('div', null, el('b', null, String(n)), el('span', null, label));
@@ -489,7 +538,7 @@
       el('h2', null, 'Walks and dances'),
       cardioHistory(),
 
-      bottom(button('Back to today', home, 'primary')),
+      bottom(button('Back', moveTab, 'primary')),
     );
   }
 
@@ -502,6 +551,8 @@
     flask: '<path d="M9 3h6M10 3v6l-5 9a2 2 0 0 0 2 3h10a2 2 0 0 0 2-3l-5-9V3M7.5 15h9"/>',
     save: '<path d="M12 3v12m0 0-4-4m4 4 4-4M4 17v3h16v-3"/>',
     meal: '<path d="M7 3v8M4 3v5a3 3 0 0 0 6 0V3M7 11v10M17 21V3c-2 1-3.5 4-3.5 8h3.5"/>',
+    sun: '<circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M2 12h2M20 12h2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/>',
+    chart: '<path d="M5 20V11M12 20V4M19 20v-6"/>',
     moon: '<path d="M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5z"/>',
     refresh: '<path d="M20 11a8 8 0 1 0-2.3 6.3M20 4v7h-7"/>',
   };
@@ -543,11 +594,11 @@
 
       el('h2', null, 'Meals'),
       el('div', { class: 'group' },
-        setting('meal', 'Meal plan', state && state.meals ? 'Saved on this phone' : 'Paste a plan. It stays on this phone.', mealPlan)),
+        setting('meal', 'Meal plan', state && state.meals ? 'Saved on this phone' : 'Paste a plan. It stays on this phone.', () => mealPlan(settings))),
 
       el('h2', null, 'Sleep'),
       el('div', { class: 'group' },
-        setting('moon', 'Sleep schedule', Sleep.schedule(state) ? `${Sleep.clock(Sleep.schedule(state).bed)} to ${Sleep.clock(Sleep.schedule(state).wake)}` : 'Your planned bedtime and wake time', sleepSetup)),
+        setting('moon', 'Sleep schedule', Sleep.schedule(state) ? `${Sleep.clock(Sleep.schedule(state).bed)} to ${Sleep.clock(Sleep.schedule(state).wake)}` : 'Your planned bedtime and wake time', () => sleepSetup())),
 
       el('h2', null, 'App'),
       el('div', { class: 'group' },
@@ -555,7 +606,7 @@
         setting('refresh', 'Get the latest version', null, update)),
 
       el('p', { class: 'muted small version' }, `Version ${VERSION}`),
-      bottom(button('Back to my progress', progress, 'primary')),
+      bottom(button('Done', redraw, 'primary')),
     );
   }
 
@@ -652,15 +703,15 @@
       return el('div', { class: 'card' },
         el('p', null, el('b', null, 'Sleep')),
         small('Set a planned bedtime and wake time, then log how each night went.'),
-        button('Set up sleep', sleepSetup));
+        button('Set up sleep', () => sleepSetup()));
     }
     const asleep = Sleep.pending(state, Date.now());
     const last = Sleep.get(state, today());
-    const goingToSleep = () => { Sleep.start(state, nowTime(), Date.now()); save(); home(); };
+    const goingToSleep = () => { Sleep.start(state, nowTime(), Date.now()); save(); redraw(); };
     const awake = () => {
       const night = Sleep.wake(state, today(), nowTime(), Date.now());
       save();
-      if (night) home(); else sleepLog(nowTime(), 'No bedtime was saved. Set when you went to bed.');
+      if (night) redraw(); else sleepLog(nowTime(), 'No bedtime was saved. Set when you went to bed.');
     };
 
     if (asleep) {
@@ -668,7 +719,7 @@
         el('p', null, el('b', null, 'Sleep')),
         el('p', { class: 'sleep-total' }, `Asleep since ${Sleep.clock(asleep.bed)}`),
         button('I’m awake', awake, 'primary'),
-        button('Cancel', () => { Sleep.cancel(state); save(); home(); }, 'link'));
+        button('Cancel', () => { Sleep.cancel(state); save(); redraw(); }, 'link'));
     }
     if (last) {
       const typical = Sleep.typical(state, today());
@@ -711,9 +762,9 @@
         if (!bed.input.value || !wake.input.value || bed.input.value === wake.input.value) return alert('Pick two different times.');
         Sleep.setSchedule(state, bed.input.value, wake.input.value);
         save();
-        home();
+        redraw();
       }, 'primary'),
-      bottom(button('Back', home, 'link')));
+      bottom(button('Back', redraw, 'link')));
   }
 
   function sleepLog(wakeNow, note) {
@@ -736,10 +787,10 @@
         if (!bed.input.value || !wake.input.value || bed.input.value === wake.input.value) return alert('Pick two different times.');
         Sleep.set(state, today(), { bed: bed.input.value, wake: wake.input.value });
         save();
-        home();
+        redraw();
       }, 'primary'),
-      last ? button('Remove this night', () => { Sleep.set(state, today(), null); save(); home(); }) : null,
-      bottom(button('Back', home, 'link')));
+      last ? button('Remove this night', () => { Sleep.set(state, today(), null); save(); redraw(); }) : null,
+      bottom(button('Back', redraw, 'link')));
   }
 
   // ---------- hydration ----------
@@ -752,7 +803,7 @@
       el('div', { class: 'adjust' },
         el('button', { class: 'minus', 'aria-label': `One less ${label.toLowerCase()}`, onclick: () => change(kind, -1) }, '−'),
         el('button', { class: 'plus', 'aria-label': `Add ${label.toLowerCase()}`, onclick: () => change(kind, 1) }, '+')));
-    const change = (kind, n) => { Hydration.add(state, today(), kind, n); save(); home(); };
+    const change = (kind, n) => { Hydration.add(state, today(), kind, n); save(); redraw(); };
     return el('div', { class: 'card' },
       el('p', null, el('b', null, 'Drinks today')),
       el('div', { class: 'drinks' }, drink('water', 'Water'), drink('tea', 'Tea')),
@@ -768,15 +819,15 @@
     return el('div', { class: 'card' },
       el('p', null, el('b', null, 'Meals'), s.logged === s.total ? el('span', { class: 'tick' }, ' ✓ all logged') : null),
       small(next ? `Next: ${next.label}${next.text ? ' · ' + next.text : ''} · ${s.logged} of ${s.total} logged` : `${s.logged} of ${s.total} logged`),
-      button(next ? 'Log a meal' : 'See today’s meals', meals, next ? 'primary' : ''));
+      button(next ? 'Log a meal' : 'See today’s meals', () => eatTab(), next ? 'primary' : ''));
   }
 
   const nowTime = () => new Date().toTimeString().slice(0, 5);
 
-  function meals() {
+  function mealCards() {
     const date = today();
     const list = Meals.slots(state.meals, date);
-    const log = (i, value) => { Meals.set(state.meals, date, i, value); save(); meals(); };
+    const log = (i, value) => { Meals.set(state.meals, date, i, value); save(); redraw(); };
 
     const card = (slot, i) => {
       const done = Meals.entry(state.meals, date, i);
@@ -816,15 +867,87 @@
         button('Skipped', () => log(i, { status: 'skipped', what: ate() }), 'link'));
     };
 
-    show(
-      small(new Date(date + 'T12:00:00').toLocaleDateString(undefined, { weekday: 'long', month: 'short', day: 'numeric' })),
-      el('h1', null, 'Today’s meals'),
-      muted('Tap how much it was once you have eaten. Change the time if it wasn’t just now.'),
-      list.map(card),
-      bottom(button('Back to today', home, 'primary')));
+    return list.map(card);
   }
 
-  function mealPlan() {
+  function eatTab() {
+    const recent = [0, 1, 2, 3, 4, 5, 6].map((n) => [dateBack(n), Hydration.get(state, dateBack(n))]).filter(([, h]) => h.water + h.tea > 0);
+    const planned = state.meals ? Meals.slots(state.meals, today()) : [];
+    shell('eat',
+      test ? testPanel() : null,
+      titleRow('Eat & drink'),
+      el('h2', null, 'Meals today'),
+      !state.meals ? el('div', { class: 'card' },
+        el('p', null, 'No meal plan yet.'),
+        small('Paste the plan from your nutritionist. It stays on this phone.'),
+        button('Add a meal plan', () => mealPlan(eatTab), 'primary'))
+        : planned.length ? [muted('Tap how much it was once you have eaten. Change the time if it wasn’t just now.'), mealCards()]
+          : el('div', { class: 'card' }, small('Nothing is planned for today.')),
+      el('h2', null, 'Drinks'),
+      drinksCard(),
+      recent.length > 1 ? el('div', { class: 'card' },
+        el('ul', null, recent.slice(1).map(([d, h]) => el('li', null, el('span', null, dayName(d)), el('span', { class: 'muted' }, `${h.water} water · ${h.tea} tea`))))) : null,
+      state.meals ? button('Edit meal plan', () => mealPlan(eatTab), 'link') : null);
+  }
+
+  function sleepTab() {
+    const plan = Sleep.schedule(state);
+    const typical = Sleep.typical(state, today());
+    const nights = [0, 1, 2, 3, 4, 5, 6].map((n) => [dateBack(n), Sleep.get(state, dateBack(n))]).filter(([, e]) => e);
+    shell('sleep',
+      test ? testPanel() : null,
+      titleRow('Sleep'),
+      sleepCard(),
+      el('h2', null, 'Recent nights'),
+      el('div', { class: 'card' },
+        nights.length
+          ? el('ul', null, nights.map(([d, e]) => el('li', null,
+            el('span', null, dayName(d)),
+            el('span', { class: 'muted' }, `${Sleep.length(Sleep.duration(e.bed, e.wake))}${plan ? ' · bed ' + Sleep.gap(Sleep.drift(plan.bed, e.bed)) : ''}`))))
+          : small('Your nights will show here.'),
+        typical ? small(`A typical night lately: ${Sleep.length(typical.total)}${typical.bedDrift !== null ? ` · bedtime ${Sleep.gap(typical.bedDrift)}` : ''}`) : null),
+      button(plan ? 'Change sleep schedule' : 'Set sleep schedule', () => sleepSetup(), 'link'));
+  }
+
+  function weekTab() {
+    const s = Weekly.summarize(state, today());
+    const a = Weekly.advise(s);
+    const card = (...kids) => el('div', { class: 'card' }, ...kids);
+    const bullets = (items, none) => (items.length ? el('ul', { class: 'bullets' }, items.map((t) => el('li', null, t))) : small(none));
+    const row = (label, value) => el('li', null, el('span', null, label), el('span', { class: 'muted' }, value));
+    const { movement: m, meals: ml, drinks: d, sleep: sl } = s;
+    const numbers = [
+      row('Morning routine', `${m.morningDays} of 7 days`),
+      row('Strength sessions', `${m.strengthDone} of ${m.strengthPlanned}`),
+      row('Walks or dances', String(m.walks)),
+      ml.planned ? row('Meals logged', `${ml.logged} of ${ml.planned}`) : null,
+      ml.rated ? row('Just right · too little · too much', `${ml.right} · ${ml.little} · ${ml.much}`) : null,
+      ml.skipped ? row('Skipped', String(ml.skipped)) : null,
+      ml.swaps ? row('Swapped for something else', String(ml.swaps)) : null,
+      row('Drinks tracked', `${d.days} of 7 days`),
+      d.days ? row('A typical day', `${d.water} water · ${d.tea} tea`) : null,
+      row('Nights logged', `${sl.nights} of 7`),
+      sl.total ? row('Average sleep', Sleep.length(sl.total)) : null,
+      sl.bedDrift !== null ? row('Bedtime vs plan', Sleep.gap(sl.bedDrift)) : null,
+    ];
+    shell('week',
+      test ? testPanel() : null,
+      titleRow('This week'),
+      small('The last 7 days, not counting today.'),
+      s.empty ? card(el('p', null, 'Nothing to look back on yet.'), small('Use the app for a few days and this fills in. No streaks or scores, just a calm look at what happened.')) : [
+        el('h2', null, 'What went well'), card(bullets(a.well, 'Nothing stood out yet. That is fine.')),
+        el('h2', null, 'What drifted'), card(bullets(a.drifted, 'Nothing drifted.')),
+        a.next ? [el('h2', null, 'One small thing to try'), el('div', { class: 'card highlight' }, el('p', null, a.next))] : null,
+        el('h2', null, 'The numbers'), card(el('ul', null, numbers)),
+        ml.notes.length ? [
+          el('h2', null, 'For your nutritionist'),
+          card(el('ul', { class: 'bullets' }, ml.notes.slice(-10).map((n) => el('li', null,
+            `${dayName(n.date)} ${n.label.toLowerCase()}: ${n.had}${n.planned && n.had !== n.planned ? ` (planned ${n.planned})` : ''} · ${Meals.AMOUNTS[n.amount]}`))))] : null,
+      ]);
+  }
+
+  function mealPlan(back) {
+    back = typeof back === 'function' ? back : settings;
     const box = el('textarea', { 'aria-label': 'Meal plan', placeholder: 'Mon\nBreakfast: …\nLunch: …\nSnack:' });
     box.value = state.meals ? Meals.format(state.meals.plan) : '';
     show(
@@ -837,12 +960,12 @@
         if (r.error) return alert(r.error);
         state.meals = state.meals ? { ...state.meals, plan: r.plan } : Meals.fresh(r.plan);
         save();
-        settings();
+        back();
       }, 'primary'),
       state.meals ? button('Remove plan and history', () => {
-        if (confirm('Remove the meal plan and everything you logged?')) { delete state.meals; save(); settings(); }
+        if (confirm('Remove the meal plan and everything you logged?')) { delete state.meals; save(); back(); }
       }) : null,
-      bottom(button('Back', settings, 'link')));
+      bottom(button('Back', back, 'link')));
   }
 
   // ---------- backup ----------

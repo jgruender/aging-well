@@ -1,0 +1,68 @@
+const test = require('node:test');
+const assert = require('node:assert');
+const P = require('./plan.js');
+const M = require('./meals.js');
+const H = require('./hydration.js');
+const S = require('./sleep.js');
+const W = require('./weekly.js');
+
+const TODAY = '2026-12-21'; // a Monday; the window is 2026-12-14 .. 2026-12-20
+const day = (n) => new Date(Date.parse(TODAY + 'T12:00:00Z') - n * 86400000).toISOString().slice(0, 10);
+
+test('an empty week says so and gives no advice', () => {
+  const s = W.summarize(P.fresh('2026-12-01'), TODAY);
+  assert.strictEqual(s.empty, true);
+  assert.deepStrictEqual(W.advise(s), { well: [], drifted: [], next: null });
+});
+
+test('movement counts the 7 full days before today and ignores today and test entries', () => {
+  const st = P.fresh('2026-12-01');
+  for (const n of [1, 2, 3, 4, 5]) P.record(st, { date: day(n), type: 'morning', feel: 'right', minutes: 8 });
+  P.record(st, { date: day(0), type: 'morning', feel: 'right', minutes: 8 });
+  P.record(st, { date: day(2), type: 'strength', feel: 'right', minutes: 15 });
+  st.log.push({ date: day(3), type: 'strength', test: true, minutes: 0 });
+  const s = W.summarize(st, TODAY);
+  assert.strictEqual(s.movement.morningDays, 5);
+  assert.strictEqual(s.movement.strengthDone, 1);
+  assert.strictEqual(s.movement.strengthPlanned, 3);
+  const a = W.advise(s);
+  assert.ok(a.well[0].includes('5 of 7'));
+  assert.ok(a.drifted.some((t) => t.includes('1 of 3 strength')));
+  assert.ok(a.next.includes('one more short session'));
+});
+
+test('meals: ratings, swaps and the most common label', () => {
+  const st = P.fresh('2026-12-01');
+  st.meals = M.fresh(M.parse('Mon\nLunch: Soup\nDinner: Pasta\nTue\nLunch: Soup').plan);
+  M.set(st.meals, day(7), 0, { status: 'done', amount: 'little' }); // Monday 12-14 lunch
+  M.set(st.meals, day(7), 1, { status: 'done', amount: 'right', what: 'Salad' });
+  M.set(st.meals, day(6), 0, { status: 'done', amount: 'little' });
+  const s = W.summarize(st, TODAY);
+  assert.strictEqual(s.meals.planned, 3);
+  assert.strictEqual(s.meals.little, 2);
+  assert.strictEqual(s.meals.swaps, 1);
+  assert.strictEqual(s.meals.notes.length, 3);
+  const a = W.advise(s);
+  assert.ok(a.drifted.some((t) => t.includes('Too little') && t.includes('lunch')));
+  assert.ok(a.next.includes('nutritionist'));
+});
+
+test('sleep: late bedtimes give a gentle earlier-bedtime suggestion', () => {
+  const st = P.fresh('2026-12-01');
+  S.setSchedule(st, '22:30', '06:00');
+  for (const n of [1, 2, 3]) S.set(st, day(n), { bed: '23:30', wake: '06:30' });
+  const s = W.summarize(st, TODAY);
+  assert.strictEqual(s.sleep.bedDrift, 60);
+  const a = W.advise(s);
+  assert.ok(a.drifted[0].includes('60 min later'));
+  assert.ok(a.next.includes('11:15 PM'));
+});
+
+test('drinks: only logged days count', () => {
+  const st = P.fresh('2026-12-01');
+  H.add(st, day(1), 'water', 6);
+  H.add(st, day(2), 'water', 4);
+  H.add(st, day(2), 'tea', 2);
+  const s = W.summarize(st, TODAY);
+  assert.deepStrictEqual(s.drinks, { days: 2, water: 5, tea: 1 });
+});

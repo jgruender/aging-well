@@ -99,20 +99,25 @@
   function bodyWaves(p) {
     const sweep = (1 - Math.cos(p * Math.PI * 2)) / 2; // 0 = arms up, 1 = folded forward
     const angle = lerp(-0.1, 3.7, sweep); // arms: overhead -> front -> down -> back
+    const windUp = Math.max(0, 1 - sweep / 0.25); // elbows bend, hands behind the head
     return body({
-      hip: [0, lerp(0.93, 0.84, sweep), lerp(0, -0.12, sweep)],
-      spine: leanSpine(lerp(-0.08, 0.85, sweep)),
+      hip: [0, lerp(0.93, 0.8, sweep), lerp(0, -0.14, sweep)],
+      spine: leanSpine(lerp(-0.1, 0.85, sweep)),
       headLift: 0.5 * sweep,
-      leg: standLeg(0.16),
-      arm: (s, sh) => ({ hand: point(sh, [s * 0.2, Math.cos(angle), Math.sin(angle)]), pole: [s, 0, -0.4] }),
+      leg: standLeg(0.18),
+      arm: (s, sh) => ({
+        hand: mix(point(sh, [s * 0.2, Math.cos(angle), Math.sin(angle)]), add(sh, [-s * 0.08, 0.2, -0.12]), windUp),
+        pole: mix([s, 0, -0.4], [s, 0.4, 0.5], windUp),
+      }),
     });
   }
 
+  // elbows out, forearms level at chest height
   function trunkTwists(p) {
     const twist = wave(p) * 0.95;
     return body({
-      hip: [0, 0.92, 0], twist, leg: standLeg(0.2),
-      arm: (s, sh) => ({ hand: add(sh, turn([-s * 0.1, -0.08, 0.34], twist)), pole: turn([s, -0.1, 0], twist) }),
+      hip: [0, 0.91, 0], twist, leg: standLeg(0.22),
+      arm: (s, sh) => ({ hand: add(sh, turn([-s * 0.12, -0.04 - s * 0.03, 0.26], twist)), pole: turn([s, -0.05, -0.1], twist) }),
     });
   }
 
@@ -120,60 +125,89 @@
     return body({
       hip: [0, 0.92, 0], leg: standLeg(0.18),
       arm: (s, sh) => {
-        const a = lerp(0.2, 2.85, (1 + s * wave(p)) / 2);
-        return { hand: point(sh, [s * Math.sin(a) * 0.8, -Math.cos(a), Math.sin(a) * 0.5], 0.55), pole: [s, 0, -0.6] };
+        const a = lerp(0.15, 2.95, (1 + s * wave(p)) / 2); // 0 = down, pi = overhead, via the front
+        return { hand: point(sh, [s * 0.1, -Math.cos(a), Math.sin(a)], 0.56), pole: [s, 0, -0.3] };
       },
     });
   }
 
+  // one hand wraps to the mid section as the other wraps to the small of the back
   function deadArms(p) {
-    const twist = wave(p) * 0.8;
-    const fling = Math.cos(p * Math.PI * 2);
+    const w = wave(p);
+    const twist = w * 0.75;
+    const amount = Math.abs(w);
+    const hip = [0, 0.91, 0];
     return body({
-      hip: [0, 0.91, 0], twist, leg: standLeg(0.2),
-      arm: (s, sh) => ({
-        hand: point(sh, turn([s * (0.3 + 0.25 * Math.abs(wave(p))), -1, s * fling * 0.5], twist), 0.55),
-        pole: turn([s, 0, -0.5], twist),
-      }),
+      hip, twist, leg: standLeg(0.22),
+      arm: (s, sh) => {
+        const rest = point(sh, turn([s * 0.32, -1, 0], twist), 0.55);
+        const inFront = s * w < 0;
+        const target = add(hip, turn(inFront ? [-s * 0.03, 0.22, 0.18] : [s * 0.02, 0.17, -0.17], twist));
+        const around = turn([s * 0.12, 0, inFront ? 0.1 : -0.1], twist);
+        return {
+          hand: add(mix(rest, target, amount), mul(around, Math.sin(amount * Math.PI))),
+          pole: turn([s, 0, inFront ? -0.2 : -0.6], twist),
+        };
+      },
     });
   }
 
+  // arms wide apart: one reaches out and up while the other crosses the chest
   function golfSwings(p) {
-    const side = wave(p); // -1 left, 1 right
-    const twist = side * 0.8;
+    const w = wave(p); // -1 one side, 1 the other
+    const twist = w * 0.8;
+    const amount = Math.abs(w);
     return body({
-      hip: [side * 0.05, 0.89, 0], spine: leanSpine(0.2 * (1 - Math.abs(side))), twist,
-      leg: standLeg(0.22),
-      arm: (s) => {
-        const chest = [side * 0.05, 1.39, 0.05];
-        const hands = add(chest, [side * 0.42, -0.5 + 0.55 * side * side, 0.32 - 0.12 * side * side]);
-        return { hand: add(hands, [s * 0.03, 0, 0]), pole: [s * 0.6, -1, -0.2] };
+      hip: [w * 0.06, 0.89, 0], spine: leanSpine(0.15 * (1 - amount)), twist,
+      leg: standLeg(0.24),
+      arm: (s, sh) => {
+        const wide = point(sh, turn([s * 0.85, -0.5, 0.2], twist));
+        const leading = s * w > 0;
+        const end = leading
+          ? point(sh, turn([s * 0.8, 0.55, -0.1], twist))
+          : add(sh, turn([-s * 0.22, 0, 0.3], twist));
+        return {
+          hand: mix(wide, end, amount),
+          pole: turn(leading ? [0, -1, -0.3] : [s * 0.5, -1, 0], twist),
+        };
       },
     });
   }
 
   function marches(p) {
     const w = wave(p);
+    const clap = Math.abs(w);
+    const hip = [0, 0.93, 0];
+    const raised = w > 0 ? 1 : -1;
+    const thigh = (up) => mix([0, -1, 0], [0, 0.1, 1], up);
+    const knee = along([raised * 0.1, hip[1], hip[2]], thigh(clap), LEN.thigh);
     return body({
-      hip: [0, 0.92, 0],
+      hip, spine: leanSpine(0.42 * clap),
       leg: (s) => {
         const up = Math.max(0, s * w);
-        return { ankle: [s * 0.13, 0.08 + up * 0.42, up * 0.18], toe: [s * 0.15, 0.035 + up * 0.38, 0.17 + up * 0.17] };
+        const k = along([s * 0.1, hip[1], hip[2]], thigh(up), LEN.thigh);
+        const a = along(k, [0, -1, 0.02], LEN.shin);
+        return { knee: k, ankle: a, toe: add(a, [s * 0.02, -0.045 - 0.05 * up, 0.17]) };
       },
       arm: (s, sh) => {
-        const swing = -s * w * 0.9;
-        return { hand: point(sh, [s * 0.35, -Math.cos(swing), Math.sin(swing)], 0.5) };
+        const open = point(sh, [s, -0.35, 0.05], 0.56);
+        const onKnee = add(knee, [s * 0.075, 0.03, 0]);
+        return { hand: mix(open, onKnee, clap * clap * (3 - 2 * clap)), pole: [s, -0.3, -0.3] };
       },
     });
   }
 
+  // arms circle from overhead, out wide, to crossed low in front of the pelvis
   function balletSquat(p) {
     return body({
-      hip: [0, lerp(0.86, 0.64, p), -0.03],
+      hip: [0, lerp(0.88, 0.62, p), -0.03],
       leg: standLeg(0.32, 0.12),
       arm: (s, sh) => {
-        const a = lerp(2.75, 1.6, p);
-        return { hand: point(sh, [s * Math.sin(a), -Math.cos(a), 0.12], 0.56), pole: [s * 0.2, -1, -0.5] };
+        const high = [-s * 0.4, 1, 0.08];
+        const wide = [s, 0, 0.1];
+        const low = [-s * 0.56, -0.76, s > 0 ? 0.44 : 0.34];
+        const dir = p < 0.5 ? mix(high, wide, p * 2) : mix(wide, low, p * 2 - 1);
+        return { hand: point(sh, dir, 0.57), pole: [s, -0.2, -0.4] };
       },
     });
   }
@@ -293,17 +327,20 @@
   };
 
   function pikePushUp(p) {
-    const knee = [0, 0.07, -0.36];
-    const hip = [0, 0.5, -0.37];
-    const drop = lerp(-0.12, -0.28, p) / LEN.torso;
+    const ankle = [0, 0.12, -0.5];
+    const legs = LEN.thigh + LEN.shin;
+    const hipY = lerp(0.85, 0.72, p);
+    const hip = [0, hipY, ankle[2] + Math.sqrt(legs * legs - (hipY - ankle[1]) ** 2)];
+    const drop = (lerp(0.54, 0.31, p) - hipY) / LEN.torso;
+    const knee = mix(ankle, hip, LEN.shin / legs);
     return body({
       hip, spine: [0, drop, Math.sqrt(1 - drop * drop)],
-      leg: (s) => {
-        const k = add(knee, [s * 0.1, 0, 0]);
-        const a = along(k, [0, 0.12, -1], LEN.shin);
-        return { knee: add(k, [0, 0, 0]), ankle: a, toe: add(a, [0, -0.02, -0.13]) };
-      },
-      arm: (s) => ({ hand: [s * 0.25, 0.035, 0.45], pole: [s, 0.6, -0.5] }),
+      leg: (s) => ({
+        knee: add(knee, [s * 0.1, 0, 0]),
+        ankle: add(ankle, [s * 0.1, 0, 0]),
+        toe: [s * 0.1, 0.03, ankle[2] + 0.12],
+      }),
+      arm: (s) => ({ hand: [s * 0.25, 0.035, 0.66], pole: [s, 0.4, -0.5] }),
     });
   }
 
@@ -430,14 +467,14 @@
     'Arm waves': cycle(armWaves, 2.8, 'One up, one down'),
     'Dead arms': cycle(deadArms, 2.2, 'Let your arms be heavy'),
     'Golf swings': cycle(golfSwings, 3.2, 'Swing shoulder to shoulder'),
-    'Marches': cycle(marches, 1.8, 'Lift your knees'),
-    'Ballet squats': rep(balletSquat, ['Dip down', 'Float up']),
+    'Marches': cycle(marches, 2.2, 'Clap your knee'),
+    'Ballet squats': rep(balletSquat, ['Dip and cross low', 'Rise, arms overhead']),
     'Horse stance': cycle(horseStance, 4, 'Hold and breathe'),
     'Close knee push-up': rep(kneePushUp({ width: 0.09, flare: 0.8 }), ['Lower your chest', 'Push away']),
     'Knee chaturanga': rep(kneePushUp({ width: 0.22, back: 0.14, flare: 0.1 }), ['Elbows by your ribs', 'Push away']),
     'Knee push-up': rep(kneePushUp({ width: 0.27, flare: 0.7 }), ['Lower your chest', 'Push away']),
     'Wide knee push-up': rep(kneePushUp({ width: 0.44, flare: 1.4 }), ['Lower your chest', 'Push away']),
-    'Knee pike push-up': rep(pikePushUp, ['Head toward your hands', 'Push away']),
+    'Pike push-up': rep(pikePushUp, ['Head toward your hands', 'Push away']),
     'Push-up': rep(pushUp, ['Lower your chest', 'Push away']),
     'Plank': cycle(plank, 4, 'Hold and breathe'),
     'Bench sit-to-stand': rep(sitToStand, ['Sit back slowly', 'Stand tall'], { gear: bench(0, -0.47) }),
@@ -599,13 +636,13 @@
   }
 
   // Moves seen best from nearly the front.
-  const FRONT = ['Trunk twists', 'Arm waves', 'Dead arms', 'Golf swings', 'Ballet squats', 'Horse stance'];
+  const FRONT = ['Trunk twists', 'Dead arms', 'Golf swings', 'Ballet squats', 'Horse stance'];
 
   // Animate on a canvas until it leaves the page. Drag sideways to look from another angle.
   function mount(canvas, name, onCue) {
     const move = MOVES[name];
     const ctx = canvas.getContext('2d');
-    let yaw = FRONT.includes(name) ? 0.35 : 1.15;
+    let yaw = FRONT.includes(name) ? 0.35 : ['Arm waves', 'Marches'].includes(name) ? 0.8 : 1.15;
     let dragX = null;
     let cue = -1;
     const started = performance.now();

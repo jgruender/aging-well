@@ -126,11 +126,9 @@
     const flow = list.filter((e) => !Plan.ON_FLOOR.includes(e.name)).map((e) => Object.assign(e, { auto: true }));
     const floor = list.filter((e) => Plan.ON_FLOOR.includes(e.name));
     const steps = [
-      { pause: true, title: 'Sit first', text: 'Sit on the edge of your bed and take a few breaths before you stand.', seconds: 60 },
       ...flow,
       { pause: true, title: 'Down to the floor', text: 'Take your time. Use the bed or bench on the way down.' },
       ...floor,
-      { pause: true, title: 'Up in stages', text: 'Kneel, then sit for a moment before you stand.' },
     ];
     play(steps, 'morning', 'Morning routine');
   }
@@ -148,12 +146,10 @@
     let onFloor = false;
     for (const e of list) {
       const floor = Plan.ON_FLOOR.includes(e.name);
-      if (floor !== onFloor) {
-        steps.push(floor
-          ? { pause: true, title: 'Down to the floor', text: 'Take your time. Use the bench on the way down.' }
-          : { pause: true, title: 'Up in stages', text: 'Kneel, sit on the bench for a few breaths, then stand.' });
-        onFloor = floor;
+      if (floor && !onFloor) {
+        steps.push({ pause: true, title: 'Down to the floor', text: 'Take your time. Use the bench on the way down.' });
       }
+      onFloor = floor;
       steps.push(e);
     }
     play(steps, 'strength', `Strength ${'ABC'[Plan.strengthDay(state)]}`);
@@ -179,10 +175,8 @@
     const step = () => (steps[i].pause ? pause(steps[i]) : exercise(steps[i]));
 
     function pause(s) {
-      const big = s.seconds ? el('div', { class: 'big' }, String(s.seconds), el('small', null, 'seconds')) : null;
-      show(bar(), el('h1', null, s.title), muted(s.text), big,
+      show(bar(), el('h1', null, s.title), muted(s.text),
         bottom(button('I’m ready', () => { unlockSound(); next(); }, 'primary'), quit()));
-      if (big) countdown(s.seconds, big.firstChild, () => {});
     }
 
     function rest(seconds) {

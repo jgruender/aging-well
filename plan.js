@@ -9,18 +9,18 @@
     'Heel lifts': ['Rise onto your toes and lower. Hold something if you like.', 'time'],
     'Body waves': ['Reach up, then soften forward and sweep your arms back. Keep your head above your heart.', 'time'],
     'Trunk twists': ['Turn your upper body gently side to side, arms loose in front.', 'time'],
-    'Arm waves': ['Float one arm up as the other comes down.', 'time'],
-    'Dead arms': ['Turn side to side and let your arms swing like ropes.', 'time'],
-    'Golf swings': ['Hands together, swing from one shoulder, down low, up to the other.', 'time'],
-    'Marches': ['Lift one knee, then the other. Go as high as feels steady.', 'time'],
-    'Ballet squats': ['Wide stance, toes out. Dip a little and rise as your arms float up.', 'time'],
+    'Arm waves': ['Float one arm forward and up as the other comes down.', 'time'],
+    'Dead arms': ['Turn side to side. Let your arms swing loosely, one to your belly and one to the small of your back.', 'time'],
+    'Golf swings': ['Arms wide apart. Swing from side to side, turning through your hips.', 'time'],
+    'Marches': ['Lift one knee and clap it with both hands. Open your arms, then switch.', 'time'],
+    'Ballet squats': ['Wide stance, toes out. Dip as your hands cross low in front, rise as they float overhead.', 'time'],
     'Horse stance': ['Wide stance, hands together, sink only as low as is comfortable. Breathe.', 'time'],
     // morning strength
     'Close knee push-up': ['On your knees, hands close together. Chest to the floor.', 'reps'],
     'Knee chaturanga': ['On your knees, elbows brushing your ribs as you lower.', 'reps'],
     'Knee push-up': ['On your knees, hands under shoulders. Chest to the floor.', 'reps'],
     'Wide knee push-up': ['On your knees, hands wider than shoulders. Chest to the floor.', 'reps'],
-    'Knee pike push-up': ['Hips high, lower your head toward your hands. Skip it if you feel woozy.', 'reps'],
+    'Pike push-up': ['Feet on the floor, legs straight, hips high. Lower your head toward your hands. Skip it if you feel woozy.', 'reps'],
     'Push-up': ['Straight line from heels to head. Chest close to the floor.', 'reps'],
     'Plank': ['On your forearms, body straight. Keep breathing.', 'time'],
     // strength days
@@ -48,7 +48,7 @@
   };
 
   // Done lying or kneeling.
-  const ON_FLOOR = ['Close knee push-up', 'Knee chaturanga', 'Knee push-up', 'Wide knee push-up', 'Knee pike push-up', 'Push-up', 'Plank', 'Glute bridge', 'Dead bug', 'Bird dog'];
+  const ON_FLOOR = ['Close knee push-up', 'Knee chaturanga', 'Knee push-up', 'Wide knee push-up', 'Pike push-up', 'Push-up', 'Plank', 'Glute bridge', 'Dead bug', 'Bird dog'];
 
   const FLOW = ['Heel lifts', 'Body waves', 'Trunk twists', 'Arm waves', 'Dead arms', 'Golf swings', 'Marches', 'Ballet squats', 'Horse stance'];
 
@@ -119,7 +119,7 @@
     const seconds = state.phase === 1 ? 30 : state.phase === 2 ? Math.min(60, 30 + weeks * 5) : 60;
     const back = comingBack(state, today) ? 1 : 0;
     const reps = Math.max(3, 5 + state.morning - back);
-    const names = ['Close knee push-up', 'Knee chaturanga', 'Knee push-up', 'Wide knee push-up', 'Knee pike push-up'];
+    const names = ['Close knee push-up', 'Knee chaturanga', 'Knee push-up', 'Wide knee push-up', 'Pike push-up'];
     if (state.phase > 1) names[2] = 'Push-up';
     const floor = names.map((n) => make(n, reps)).concat(make('Plank', Math.max(15, 30 + (state.morning - back) * 5)));
     if (pushupsOnly) return floor;

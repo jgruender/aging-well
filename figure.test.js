@@ -30,10 +30,31 @@ test('limbs keep their length and nothing goes through the floor', () => {
 });
 
 test('hands stay on the bar and the floor where they should', () => {
-  for (const name of ['Supported hang', 'Shoulder pulls', 'Slow lowering', 'Band-assisted pull-up', 'Push-up', 'Knee push-up', 'Wide knee push-up', 'Close knee push-up']) {
+  for (const name of ['Supported hang', 'Shoulder pulls', 'Slow lowering', 'Band-assisted pull-up', 'Push-up', 'Knee push-up', 'Wide knee push-up', 'Close knee push-up', 'Pike push-up']) {
     const a = F.MOVES[name].pose(0).handL;
     const b = F.MOVES[name].pose(1).handL;
     assert.ok(dist(a, b) < 0.03, `${name} hand moves ${dist(a, b).toFixed(3)}`);
+  }
+});
+
+test('marching claps the raised knee with both hands', () => {
+  for (const [p, knee] of [[0.25, 'kneeR'], [0.75, 'kneeL']]) {
+    const j = F.MOVES.Marches.pose(p);
+    assert.ok(j[knee][1] > 0.85, 'knee is raised');
+    for (const hand of ['handL', 'handR']) assert.ok(dist(j[hand], j[knee]) < 0.15, `${hand} reaches ${knee}`);
+  }
+});
+
+test('ballet squat hands cross low in front of the pelvis', () => {
+  const j = F.MOVES['Ballet squats'].pose(1);
+  assert.ok(j.handL[0] > 0 && j.handR[0] < 0, 'hands crossed');
+  for (const hand of [j.handL, j.handR]) assert.ok(Math.abs(hand[1] - j.hip[1]) < 0.2 && hand[2] > j.hip[2] + 0.1);
+});
+
+test('pikes keep straight legs with feet on the floor', () => {
+  for (const p of [0, 0.5, 1]) {
+    const j = F.MOVES['Pike push-up'].pose(p);
+    assert.ok(dist(j.hipL, j.ankleL) > 0.85 && j.toeL[1] < 0.05 && j.kneeL[1] > 0.3);
   }
 });
 

@@ -1,8 +1,8 @@
 (function () {
   'use strict';
-  const KEY = 'calisthenics.v2';
-  const TEST_KEY = 'calisthenics.test';
-  const VERSION = 8; // matches the number in sw.js
+  const KEY = 'calisthenics.v3'; // a new name starts everyone from zero
+  const TEST_KEY = 'calisthenics.test.v3';
+  const VERSION = 9; // matches the number in sw.js
   const REST = 12; // seconds between strength exercises
   const app = document.getElementById('app');
 

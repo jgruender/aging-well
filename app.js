@@ -2,7 +2,7 @@
   'use strict';
   const KEY = 'calisthenics.v3'; // a new name starts everyone from zero
   const TEST_KEY = 'calisthenics.test.v3';
-  const VERSION = 9; // matches the number in sw.js
+  const VERSION = 10; // matches the number in sw.js
   const REST = 12; // seconds between strength exercises
   const app = document.getElementById('app');
 
@@ -332,8 +332,6 @@
     step();
   }
 
-  const VIDEO_ICON = '<svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" aria-hidden="true"><rect x="2" y="6" width="14" height="12" rx="3"/><path d="M16 10.5 22 7v10l-6-3.5z"/></svg>';
-
   // The mannequin, with a switch to your own video (flow moves) or a link to YouTube (the rest).
   function demonstration(name, cue, side) {
     const stage = el('div', { class: 'stage' });
@@ -346,11 +344,11 @@
     if (!DemoVideo.CLIPS[name]) {
       const href = `https://www.youtube.com/results?search_query=${encodeURIComponent('how to do ' + name)}`;
       const link = el('a', { href, target: '_blank', rel: 'noopener', class: 'video-icon', 'aria-label': 'Watch a demo on YouTube' });
-      link.innerHTML = VIDEO_ICON;
+      link.innerHTML = icon('video', 26);
       return { stage, start: mannequin, link };
     }
     const link = el('button', { class: 'video-icon' });
-    link.innerHTML = VIDEO_ICON;
+    link.innerHTML = icon('video', 26);
     const draw = () => {
       const video = showVideo && DemoVideo.has();
       link.setAttribute('aria-label', !DemoVideo.has() ? 'Add your video' : video ? 'Show the mannequin' : 'Watch the video');
@@ -465,8 +463,11 @@
     });
     const row = (label, value, good) => el('li', null, el('span', null, label), el('span', { class: good ? 'tick' : 'muted' }, value));
 
+    const gear = el('button', { class: 'icon-button', 'aria-label': 'Settings', onclick: settings });
+    gear.innerHTML = icon('gear', 26);
+
     show(
-      el('h1', null, 'My progress'),
+      el('div', { class: 'title' }, el('h1', null, 'My progress'), gear),
 
       el('h2', null, `${phase.months}: ${phase.name}`),
       el('div', { class: 'card' },
@@ -485,20 +486,63 @@
       el('h2', null, 'Walks and dances'),
       cardioHistory(),
 
-      el('h2', null, 'Your video'),
-      el('div', { class: 'card' },
-        small(DemoVideo.has()
-          ? 'Saved on this phone. Tap the video icon during the morning flow.'
-          : 'Add your demo video to watch it during the morning flow. It stays on this phone.'),
-        button(DemoVideo.has() ? 'Replace video' : 'Add your video', () => DemoVideo.choose(progress)),
-        DemoVideo.has() ? button('Remove video', () => DemoVideo.remove().then(progress), 'link') : null),
-
-      button('See every exercise', () => { location.href = 'samples.html'; }, 'dim'),
-      test ? button('Exit test mode', endTest, 'dim') : button('Turn on test mode', startTest, 'dim'),
-      button('Backup', backup, 'dim'),
-      small(`Version ${VERSION}`),
-      button('Get the latest version', update, 'link'),
       bottom(button('Back to today', home, 'primary')),
+    );
+  }
+
+  // ---------- settings ----------
+  const ICONS = {
+    gear: '<circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/>',
+    video: '<rect x="2" y="6" width="14" height="12" rx="3"/><path d="M16 10.5 22 7v10l-6-3.5z"/>',
+    trash: '<path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3"/>',
+    person: '<circle cx="12" cy="5" r="2.5"/><path d="M5 10h14M12 10v5m0 0-4 6m4-6 4 6"/>',
+    flask: '<path d="M9 3h6M10 3v6l-5 9a2 2 0 0 0 2 3h10a2 2 0 0 0 2-3l-5-9V3M7.5 15h9"/>',
+    save: '<path d="M12 3v12m0 0-4-4m4 4 4-4M4 17v3h16v-3"/>',
+    refresh: '<path d="M20 11a8 8 0 1 0-2.3 6.3M20 4v7h-7"/>',
+  };
+  const icon = (name, size = 22) => `<svg viewBox="0 0 24 24" width="${size}" height="${size}" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICONS[name]}</svg>`;
+
+  // One line in a settings group. `end` is an arrow, a switch or nothing.
+  function setting(name, title, detail, onclick, end) {
+    const badge = el('span', { class: 'badge' });
+    badge.innerHTML = icon(name);
+    return el('button', { class: 'row', onclick },
+      badge,
+      el('span', { class: 'text' }, el('b', null, title), detail ? el('small', null, detail) : null),
+      end === undefined ? el('span', { class: 'arrow', 'aria-hidden': 'true' }, '›') : end);
+  }
+
+  function settings() {
+    const has = DemoVideo.has();
+    const toggle = el('span', { class: test ? 'switch on' : 'switch', 'aria-hidden': 'true' });
+    const testRow = setting('flask', 'Test mode', 'Try any day. Nothing is saved.', test ? endTest : startTest, toggle);
+    testRow.setAttribute('role', 'switch');
+    testRow.setAttribute('aria-checked', String(!!test));
+
+    show(
+      el('h1', null, 'Settings'),
+
+      el('h2', null, 'Your video'),
+      el('div', { class: 'group' },
+        setting('video', has ? 'Replace video' : 'Add your video',
+          has ? 'Saved on this phone' : 'For the morning flow. Stays on this phone.',
+          () => DemoVideo.choose(settings)),
+        has ? setting('trash', 'Remove video', null, () => {
+          if (confirm('Remove your video from this app?')) DemoVideo.remove().then(settings);
+        }, null) : null),
+
+      el('h2', null, 'Exercises'),
+      el('div', { class: 'group' },
+        setting('person', 'See every exercise', null, () => { location.href = 'samples.html'; }),
+        testRow),
+
+      el('h2', null, 'App'),
+      el('div', { class: 'group' },
+        setting('save', 'Back up', 'Save or restore your progress', backup),
+        setting('refresh', 'Get the latest version', null, update)),
+
+      el('p', { class: 'muted small version' }, `Version ${VERSION}`),
+      bottom(button('Back to my progress', progress, 'primary')),
     );
   }
 
@@ -605,7 +649,7 @@
         save();
         home();
       }),
-      bottom(button('Back', home, 'link')),
+      bottom(button('Back', state ? settings : home, 'link')),
     );
   }
 

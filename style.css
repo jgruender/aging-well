@@ -104,3 +104,4 @@ button.row + button.row { border-top: 1px solid #2a343d; }
 .version { text-align: center; }
 input.wide { width: 100%; text-align: left; background: var(--bg); }
 label input[type=time] { width: auto; }
+select { width: 100%; background: var(--bg); color: var(--text); border: 0; border-radius: 10px; padding: 12px; font: inherit; }

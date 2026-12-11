@@ -38,3 +38,7 @@ test('a plan can be turned back into text and read again', () => {
   const plan = M.parse(TEXT).plan;
   assert.deepStrictEqual(M.parse(M.format(plan)).plan, plan);
 });
+
+test('swap choices list each planned food once', () => {
+  assert.deepStrictEqual(M.items(M.parse(TEXT).plan), ['Sample one', 'Sample two', 'Family meal']);
+});

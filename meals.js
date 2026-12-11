@@ -27,6 +27,9 @@
   const format = (plan) => plan.map((d, i) => (d.length
     ? [DAYS[i][0].toUpperCase() + DAYS[i].slice(1), ...d.map((s) => `${s.label}: ${s.text}`)].join('\n') : '')).filter(Boolean).join('\n');
 
+  // Every different food named in the plan, for swapping one meal for another.
+  const items = (plan) => [...new Set(plan.flat().map((s) => s.text).filter(Boolean))];
+
   const weekday = (date) => new Date(date + 'T12:00:00Z').getUTCDay();
   const fresh = (plan) => ({ plan, log: {} });
   const slots = (meals, date) => (meals && meals.plan ? meals.plan[weekday(date)] : []) || [];
@@ -45,7 +48,7 @@
     return { total: list.length, logged, next };
   }
 
-  const api = { DAYS, AMOUNTS, parse, format, fresh, slots, entry, set, summary, weekday };
+  const api = { DAYS, AMOUNTS, parse, format, items, fresh, slots, entry, set, summary, weekday };
   if (typeof module !== 'undefined') module.exports = api;
   else root.Meals = api;
 })(this);

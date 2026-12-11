@@ -2,7 +2,7 @@
   'use strict';
   const KEY = 'calisthenics.v3'; // a new name starts everyone from zero
   const TEST_KEY = 'calisthenics.test.v3';
-  const VERSION = 11; // matches the number in sw.js
+  const VERSION = 12; // matches the number in sw.js
   const REST = 12; // seconds between strength exercises
   const app = document.getElementById('app');
 
@@ -662,26 +662,43 @@
       if (done) {
         const time = el('input', { type: 'time', value: done.time || '', 'aria-label': 'Time eaten' });
         time.onchange = () => { done.time = time.value; save(); };
+        const swapped = done.what && slot.text;
         return el('div', { class: 'card' },
           el('p', null, el('b', null, slot.label), done.status === 'done' ? el('span', { class: 'tick' }, ` ✓ ${Meals.AMOUNTS[done.amount]}`) : el('span', { class: 'muted' }, ' · skipped')),
-          small(done.what || slot.text || ''),
+          small(swapped ? `Had: ${done.what}` : done.what || slot.text || ''),
+          swapped ? small(`Planned: ${slot.text}`) : null,
           done.status === 'done' ? el('label', null, el('span', { class: 'muted small' }, 'Time'), time) : null,
           button('Change', () => log(i, null), 'link'));
       }
-      const what = slot.text ? null : el('input', { type: 'text', class: 'wide', placeholder: 'What was it?', 'aria-label': 'What you ate' });
-      const choose = (amount) => log(i, { status: 'done', amount, time: nowTime(), what: what && what.value.trim() || undefined });
+
+      // What was eaten: the plan by default, another planned food, or anything typed in.
+      const open = !slot.text;
+      const other = el('input', { type: 'text', class: 'wide', placeholder: 'What was it?', 'aria-label': 'What you ate', });
+      other.hidden = !open;
+      const pick = el('select', { 'aria-label': 'What you ate instead' },
+        el('option', { value: '' }, `As planned: ${slot.text}`),
+        Meals.items(state.meals.plan).filter((t) => t !== slot.text).map((t) => el('option', { value: t }, t)),
+        el('option', { value: '\u0000other' }, 'Something else…'));
+      pick.hidden = true;
+      pick.onchange = () => { other.hidden = pick.value !== '\u0000other'; if (!other.hidden) other.focus(); };
+      const swap = button('Ate something else', () => { pick.hidden = false; swap.hidden = true; }, 'link');
+      swap.hidden = open;
+      const ate = () => (pick.value === '\u0000other' || open ? other.value.trim() : pick.value) || undefined;
+      const time = el('input', { type: 'time', value: nowTime(), 'aria-label': 'Time eaten' });
+      const choose = (amount) => log(i, { status: 'done', amount, time: time.value || nowTime(), what: ate() });
       return el('div', { class: 'card' },
         el('p', null, el('b', null, slot.label)),
         slot.text ? el('p', null, slot.text) : null,
-        what,
+        pick, other, swap,
+        el('label', null, el('span', { class: 'muted small' }, 'Time'), time),
         el('div', { class: 'choices' }, Object.entries(Meals.AMOUNTS).map(([k, label]) => button(label, () => choose(k)))),
-        button('Skipped', () => log(i, { status: 'skipped', what: what && what.value.trim() || undefined }), 'link'));
+        button('Skipped', () => log(i, { status: 'skipped', what: ate() }), 'link'));
     };
 
     show(
       small(new Date(date + 'T12:00:00').toLocaleDateString(undefined, { weekday: 'long', month: 'short', day: 'numeric' })),
       el('h1', null, 'Today’s meals'),
-      muted('Tap how much it was once you have eaten. The time is saved too.'),
+      muted('Tap how much it was once you have eaten. Change the time if it wasn’t just now.'),
       list.map(card),
       bottom(button('Back to today', home, 'primary')));
   }

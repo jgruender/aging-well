@@ -26,11 +26,11 @@
     // strength days
     'Bench sit-to-stand': ['Sit back onto the bench slowly, then stand up tall.', 'reps'],
     'Bodyweight squat': ['Sit back and down, chest up, then stand tall.', 'reps'],
-    'One-arm dumbbell row': ['One hand on the bench, flat back. Pull the weight to your hip. Do all reps with one arm, then switch.', 'reps'],
+    'One-arm dumbbell row': ['One hand on the bench, flat back. Pull the weight to your hip.', 'reps'],
     'Glute bridge': ['On your back, knees bent. Lift your hips, pause, lower.', 'reps'],
-    'Dead bug': ['On your back. Slowly reach one arm and the opposite leg away, return, then switch.', 'reps'],
-    'Bird dog': ['On hands and knees. Reach the opposite arm and leg long, pause, switch.', 'time'],
-    'Reverse lunge': ['Hold something steady. Step back, lower gently, return. Do all reps with one leg, then switch.', 'reps'],
+    'Dead bug': ['On your back. Slowly reach one leg and the opposite arm away, then return.', 'reps'],
+    'Bird dog': ['On hands and knees. Reach one leg and the opposite arm long, pause, return.', 'reps'],
+    'Reverse lunge': ['Hold something steady. Step back, lower gently, return.', 'reps'],
     'Seated dumbbell press': ['Sit tall on the bench. Press the weights overhead, breathing out.', 'reps'],
     'Dumbbell deadlift': ['Soft knees, flat back. Tip forward from the hips, then stand tall.', 'reps'],
     'Deep squat hold': ['Sink as low as is comfortable, holding something for balance.', 'time'],
@@ -53,7 +53,7 @@
   const FLOW = ['Heel lifts', 'Body waves', 'Trunk twists', 'Arm waves', 'Dead arms', 'Golf swings', 'Marches', 'Ballet squats', 'Horse stance'];
 
   const PHASES = [
-    { name: 'Show up', months: 'Month 1', cardio: 20, gate: { days: 28, strength: 8 } },
+    { name: 'Show up', months: 'Month 1', cardio: null, gate: { days: 28, strength: 8 } },
     { name: 'Build', months: 'Months 2–3', cardio: 30, gate: { days: 56, strength: 18 } },
     { name: 'Move freely', months: 'Months 4–6', cardio: 40, gate: null },
   ];
@@ -110,12 +110,46 @@
     return !!last && daysBetween(last.date, today) >= 7;
   }
 
-  // Exercises where the count is for each side.
-  const EACH = { 'One-arm dumbbell row': 'each arm', 'Reverse lunge': 'each leg', 'Dead bug': 'each side' };
+  // One-sided exercises get a card for each side: [left card, right card].
+  const SIDES = {
+    'One-arm dumbbell row': ['Left arm', 'Right arm'],
+    'Reverse lunge': ['Left leg steps back', 'Right leg steps back'],
+    'Dead bug': ['Left leg, right arm', 'Right leg, left arm'],
+    'Bird dog': ['Left leg, right arm', 'Right leg, left arm'],
+  };
+  const EACH = { 'One-arm dumbbell row': 'each arm', 'Reverse lunge': 'each leg', 'Dead bug': 'each side', 'Bird dog': 'each side' };
+  const DUMBBELL = ['One-arm dumbbell row', 'Seated dumbbell press', 'Dumbbell deadlift'];
 
   function make(name, amount) {
     const [how, kind] = EXERCISES[name];
-    return { name, how, kind, amount, each: EACH[name] || '' };
+    return { name, how, kind, amount, each: EACH[name] || '', sides: SIDES[name] || null };
+  }
+
+  // Where each strength exercise starts, how far it can go, and the size of one step.
+  const RANGES = {
+    'Band hang': { start: 10, min: 10, max: 40, step: 5 },
+    'Slow lowering': { start: 3, min: 2, max: 6, step: 1 },
+    'Band-assisted pull-up': { start: 5, min: 3, max: 12, step: 1 },
+    'Shoulder pulls': { start: 8, min: 5, max: 15, step: 1 },
+    'Push-up': { start: 8, min: 5, max: 15, step: 1 },
+  };
+  const range = (name) => RANGES[name] || (EXERCISES[name][1] === 'reps'
+    ? { start: 12, min: 8, max: 15, step: 1 }
+    : { start: 30, min: 15, max: 60, step: 5 });
+
+  // Your face rating sets next time: easy adds two steps, just right adds one, too hard takes two off.
+  function rate(state, name, feel, did) {
+    const r = range(name);
+    state.amounts = state.amounts || {};
+    state.heavier = state.heavier || {};
+    delete state.heavier[name];
+    if (feel === 'easy' && did >= r.max && DUMBBELL.includes(name)) {
+      state.heavier[name] = true;
+      state.amounts[name] = r.start - 2;
+      return;
+    }
+    const steps = { easy: 2, right: 1, hard: -2 }[feel];
+    state.amounts[name] = clamp(did + steps * r.step, r.min, r.max);
   }
 
   function morning(state, today, pushupsOnly) {
@@ -136,17 +170,17 @@
   }
 
   function strength(state, today) {
-    const level = state.strength - (comingBack(state, today) ? 2 : 0);
-    const reps = clamp(8 + level, 5, 15);
-    const secs = clamp(30 + level * 5, 15, 60);
-    const hang = clamp(10 + level * 5, 10, 40);
+    const back = comingBack(state, today) ? 2 : 0;
     // Standing work first and floor work together, so you change height as little as possible.
     const names = [...STRENGTH[state.phase - 1][strengthDay(state)]]
       .sort((a, b) => ON_FLOOR.includes(a) - ON_FLOOR.includes(b));
     const list = names.map((n) => {
-      if (n === 'Band hang') return make(n, hang);
-      if (n === 'Slow lowering') return make(n, clamp(3 + level, 2, 6));
-      return make(n, EXERCISES[n][1] === 'reps' ? reps : secs);
+      const r = range(n);
+      const own = state.amounts && state.amounts[n];
+      const usual = own || r.start + state.strength * r.step;
+      const e = make(n, clamp(usual - back * r.step, r.min, r.max));
+      if (state.heavier && state.heavier[n]) e.how += ' Time for a slightly heavier weight.';
+      return e;
     });
     // The squat hop waits until about month 6.
     const late = state.phase === 3 && daysBetween(state.phaseStarted, today) >= 56;
@@ -159,7 +193,17 @@
     return { rounds: 2, first: [jumpStep], main: list, last: [getup] };
   }
 
-  const todayType = (today) => ([1, 3, 5].includes(weekday(today)) ? 'strength' : 'cardio');
+  // Sunday, Wednesday and Friday are strength. The other four days are walk or dance.
+  const todayType = (today) => ([0, 3, 5].includes(weekday(today)) ? 'strength' : 'cardio');
+
+  // The seven dates of this week, Sunday first.
+  function week(today) {
+    const sunday = dayNumber(today) - weekday(today);
+    return Array.from({ length: 7 }, (_, i) => {
+      const date = new Date((sunday + i - 0.5) * 86400000).toISOString().slice(0, 10);
+      return { date, type: todayType(date) };
+    });
+  }
 
   // "Easy" three times in a row moves you up. "Hard" eases off straight away.
   function applyFeel(state, type, feel) {
@@ -212,7 +256,7 @@
 
   const api = {
     EXERCISES, ON_FLOOR, FLOW, PHASES, STRENGTH, JUMPS, GETUPS, CHECKS,
-    fresh, morning, strength, strengthDay, todayType, record, readiness, streak,
+    fresh, morning, strength, strengthDay, todayType, week, record, rate, readiness, streak,
     comingBack, daysBetween,
   };
   if (typeof module !== 'undefined') module.exports = api;

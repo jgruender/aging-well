@@ -73,3 +73,14 @@ button.swap { align-self: flex-start; background: none; padding: 0; color: var(-
 [hidden] { display: none !important; }
 .testing { border: 2px dashed var(--accent); font-size: 14px; }
 button.dim { background: var(--card); color: var(--muted); }
+.week { display: grid; grid-template-columns: repeat(7, 1fr); gap: 4px; text-align: center; }
+.week div { background: var(--card); border-radius: 10px; padding: 6px 0; border: 2px solid transparent; }
+.week div.now { border-color: var(--accent); }
+.week span { display: block; font-size: 12px; color: var(--muted); }
+.week b { display: block; font-size: 13px; }
+.week i { display: block; height: 18px; font-style: normal; color: var(--accent); font-size: 13px; }
+.side { font-weight: 700; color: var(--accent); }
+.faces { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+.faces button { padding: 7px 4px; font-size: 13px; font-weight: 500; display: flex; align-items: center; justify-content: center; gap: 6px; }
+.faces span { font-size: 20px; }
+.faces button[aria-pressed="true"] { background: var(--accent); color: #101418; }

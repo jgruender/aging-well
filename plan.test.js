@@ -32,9 +32,35 @@ test('no burpees, and month 1 has no jumping', () => {
   assert.strictEqual(P.strength(P.fresh(START), START).first[0].name, 'Heel lifts');
 });
 
-test('Mon, Wed, Fri are strength; other days are cardio', () => {
-  assert.deepStrictEqual([0, 1, 2, 3, 4, 5, 6].map((n) => P.todayType(day(n))),
-    ['strength', 'cardio', 'strength', 'cardio', 'strength', 'cardio', 'cardio']);
+test('Sun, Wed, Fri are strength; Mon, Tue, Thu, Sat are walk or dance', () => {
+  const week = P.week(day(2));
+  assert.strictEqual(week[0].date, day(-1)); // starts on Sunday
+  assert.deepStrictEqual(week.map((d) => d.type),
+    ['strength', 'cardio', 'cardio', 'strength', 'cardio', 'strength', 'cardio']);
+});
+
+test('month 1 sets no walking target', () => {
+  assert.strictEqual(P.PHASES[0].cardio, null);
+});
+
+test('a face rating sets the next amount for that exercise', () => {
+  const s = P.fresh(START);
+  const reps = () => P.strength(s, START).main.find((e) => e.name === 'Glute bridge').amount;
+  assert.strictEqual(reps(), 12);
+  P.rate(s, 'Glute bridge', 'right', 12);
+  assert.strictEqual(reps(), 13);
+  P.rate(s, 'Glute bridge', 'easy', 13);
+  assert.strictEqual(reps(), 15);
+  P.rate(s, 'Glute bridge', 'hard', 15);
+  assert.strictEqual(reps(), 13);
+});
+
+test('topping out a dumbbell exercise suggests a heavier weight', () => {
+  const s = P.fresh(START);
+  P.rate(s, 'One-arm dumbbell row', 'easy', 15);
+  const row = P.strength(s, START).main.find((e) => e.name === 'One-arm dumbbell row');
+  assert.strictEqual(row.amount, 10);
+  assert.match(row.how, /heavier/);
 });
 
 test('three easy sessions move you up once; hard eases off at once', () => {
@@ -85,11 +111,19 @@ test('every video clip belongs to a flow move', () => {
   for (const [start, end] of Object.values(V.CLIPS)) assert.ok(start < end && end < 64);
 });
 
-test('dead bugs are counted, and one-sided moves say so', () => {
-  const main = P.strength(P.fresh(START), START).main;
-  const find = (n) => main.find((e) => e.name === n);
-  assert.deepStrictEqual([find('Dead bug').kind, find('Dead bug').each], ['reps', 'each side']);
-  assert.strictEqual(find('One-arm dumbbell row').each, 'each arm');
+test('one-sided moves are counted and have a card for each side', () => {
+  const s = P.fresh(START);
+  const all = [0, 1, 2].flatMap((n) => {
+    const x = P.fresh(START);
+    for (let i = 0; i < n; i++) log(x, i, 'strength');
+    return P.strength(x, day(n)).main;
+  });
+  for (const name of ['One-arm dumbbell row', 'Reverse lunge', 'Dead bug', 'Bird dog']) {
+    const e = all.find((x) => x.name === name);
+    assert.strictEqual(e.kind, 'reps', name);
+    assert.strictEqual(e.sides.length, 2, name);
+  }
+  assert.strictEqual(P.strength(s, START).main.find((e) => e.name === 'Glute bridge').sides, null);
 });
 
 test('streak counts days in a row', () => {

@@ -64,3 +64,17 @@ test('a repetition goes there and back', () => {
   assert.strictEqual(F.phase(3.0).p, 0);
   for (const move of Object.values(F.MOVES)) assert.ok(move.cues.length >= 1 && move.period > 0);
 });
+
+test('one-sided moves show the side named on the card', () => {
+  const reach = (j, foot) => j[foot][2];
+  for (const name of ['Dead bug', 'Bird dog']) {
+    const sign = name === 'Dead bug' ? 1 : -1; // legs reach forward lying down, backward kneeling
+    const right = F.sided(name, 'R').pose(1);
+    const left = F.sided(name, 'L').pose(1);
+    assert.ok(sign * (reach(right, 'ankleR') - reach(right, 'ankleL')) > 0.2, `${name} right`);
+    assert.ok(sign * (reach(left, 'ankleL') - reach(left, 'ankleR')) > 0.2, `${name} left`);
+  }
+  assert.ok(F.sided('Reverse lunge', 'L').pose(1).ankleL[2] < -0.4);
+  const row = F.sided('One-arm dumbbell row', 'L');
+  assert.ok(dist(row.pose(0).handL, row.pose(1).handL) > 0.15, 'left arm rows');
+});

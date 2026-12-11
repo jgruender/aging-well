@@ -506,6 +506,29 @@
     'Floor get-up': rep(getUp, ['Stand up', 'Back down slowly'], { period: 5 }),
   };
 
+  // One side at a time. The right-side version is drawn here; the left is its mirror image.
+  const ONE_SIDE = {
+    'One-arm dumbbell row': MOVES['One-arm dumbbell row'],
+    'Reverse lunge': MOVES['Reverse lunge'],
+    'Dead bug': rep((p) => deadBug(p / 4), ['Reach long', 'Return'], { period: 4 }),
+    'Bird dog': rep((p) => birdDog(p / 4), ['Reach long', 'Return'], { period: 4 }),
+  };
+
+  const flip = (v) => [-v[0], v[1], v[2]];
+  const swap = (key) => key.replace(/[LR]$/, (k) => (k === 'L' ? 'R' : 'L'));
+  const flipJoints = (j) => Object.fromEntries(Object.entries(j).map(([k, v]) => [swap(k), flip(v)]));
+
+  function sided(name, side) {
+    const move = ONE_SIDE[name];
+    if (side === 'R') return move;
+    return Object.assign({}, move, {
+      box: null,
+      pose: (p) => flipJoints(move.pose(p)),
+      gear: move.gear && ((j) => move.gear(flipJoints(j))
+        .map(([a, b, ...rest]) => [flip(a), flip(b), ...rest])),
+    });
+  }
+
   // Where we are in the animation after `seconds`: p from 0 to 1, and which cue to show.
   function phase(seconds, move = { kind: 'rep', period: 3.2 }) {
     const t = (seconds % move.period) / move.period;
@@ -641,10 +664,11 @@
   const FRONT = ['Trunk twists', 'Dead arms', 'Golf swings', 'Ballet squats', 'Horse stance'];
 
   // Animate on a canvas until it leaves the page. Drag sideways to look from another angle.
-  function mount(canvas, name, onCue) {
-    const move = MOVES[name];
+  function mount(canvas, name, onCue, side) {
+    const move = side ? sided(name, side) : MOVES[name];
     const ctx = canvas.getContext('2d');
     let yaw = FRONT.includes(name) ? 0.35 : ['Arm waves', 'Marches'].includes(name) ? 0.8 : 1.15;
+    if (side === 'L') yaw = -yaw;
     let dragX = null;
     let cue = -1;
     const started = performance.now();
@@ -674,7 +698,7 @@
     requestAnimationFrame(frame);
   }
 
-  const api = { MOVES, LEN, has: (name) => Object.prototype.hasOwnProperty.call(MOVES, name), mount, phase };
+  const api = { MOVES, LEN, sided, has: (name) => Object.prototype.hasOwnProperty.call(MOVES, name), mount, phase };
   if (typeof module !== 'undefined') module.exports = api;
   else root.Figure = api;
 })(this);

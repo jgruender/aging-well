@@ -2,7 +2,7 @@
   'use strict';
   const KEY = 'calisthenics.v2';
   const TEST_KEY = 'calisthenics.test';
-  const VERSION = 6; // matches the number in sw.js
+  const VERSION = 7; // matches the number in sw.js
   const REST = 12; // seconds between strength exercises
   const app = document.getElementById('app');
 
@@ -101,8 +101,8 @@
       muted('A 6-month path to strength, control and freedom of movement.'),
       el('div', { class: 'card' },
         el('p', null, 'Every morning: a gentle flow and your push-ups.'),
-        el('p', null, 'Mon, Wed, Fri: strength.'),
-        el('p', null, 'Other days: walk or dance.')),
+        el('p', null, 'Sun, Wed, Fri: strength.'),
+        el('p', null, 'Mon, Tue, Thu, Sat: walk or dance.')),
       el('div', { class: 'card' },
         el('p', null, el('b', null, 'Before you start')),
         small('Check with your doctor, especially if you take any medication. Stop if you get chest pain, feel faint, are unusually breathless or have unexplained muscle pain.'),
@@ -127,6 +127,7 @@
       small(`${new Date(today() + 'T12:00:00').toLocaleDateString(undefined, { weekday: 'long', month: 'short', day: 'numeric' })} · ${phase.months}: ${phase.name}`),
       el('h1', null, morningDone ? 'Nice work this morning' : 'Good morning'),
       Plan.comingBack(state, today()) ? muted('Welcome back. We’ll ease in today.') : null,
+      weekStrip(),
       el('div', { class: 'card' },
         el('p', null, el('b', null, 'Morning routine'), morningDone ? el('span', { class: 'tick' }, ' ✓ done') : null),
         small(`Flow, push-ups and plank · about ${minutes(Plan.morning(state, today()))} min`),
@@ -145,7 +146,18 @@
   }
 
   const stat = (n, label) => el('div', null, el('b', null, String(n)), el('span', null, label));
-  const minutes = (list) => Math.max(3, Math.round(list.reduce((s, e) => s + (e.kind === 'time' ? e.amount + 5 : e.amount * 4 + 10), 0) / 60));
+  const seconds = (e) => (e.kind === 'time' ? e.amount + 5 : e.amount * 4 + 10) * (e.sides ? 2 : 1);
+  const minutes = (list) => Math.max(3, Math.round(list.reduce((s, e) => s + seconds(e), 0) / 60));
+  const strengthMinutes = (w) => minutes([...w.first, ...w.main, ...w.main, ...w.last]) + 2; // plus rests
+
+  function weekStrip() {
+    const did = (d) => !test && state.log.some((l) => l.date === d.date && l.type === d.type);
+    return el('div', { class: 'week', 'aria-label': 'This week' }, Plan.week(today()).map((d) =>
+      el('div', { class: d.date === today() ? 'now' : '' },
+        el('span', null, new Date(d.date + 'T12:00:00').toLocaleDateString(undefined, { weekday: 'short' })),
+        el('b', null, d.type === 'strength' ? 'Lift' : 'Walk'),
+        el('i', null, did(d) ? '✓' : ''))));
+  }
 
   function strengthCard() {
     const w = Plan.strength(state, today());
@@ -157,7 +169,7 @@
     }
     return el('div', { class: 'card' },
       el('p', null, el('b', null, `Strength ${letter}`)),
-      small('2 easy rounds'),
+      small(`2 easy rounds · about ${strengthMinutes(w)} min`),
       el('ul', null, w.main.map((e) => el('li', null, el('span', null, e.name), el('span', { class: 'muted' }, amountText(e))))),
       button('Start strength', startStrength));
   }
@@ -165,8 +177,10 @@
   function cardioCard() {
     return el('div', { class: 'card' },
       el('p', null, el('b', null, 'Walk or dance'), doneToday('cardio') ? el('span', { class: 'tick' }, ' ✓ done') : null),
-      small(`About ${Plan.PHASES[state.phase - 1].cardio} min. A dog walk counts.`),
-      doneToday('cardio') ? null : button('Start', cardio));
+      small(Plan.PHASES[state.phase - 1].cardio
+        ? `About ${Plan.PHASES[state.phase - 1].cardio} min. A dog walk counts.`
+        : 'Any amount counts, a dog walk too. Just note what you did.'),
+      doneToday('cardio') ? null : button('Log it', cardio));
   }
 
   function strengthPreview() {
@@ -192,7 +206,12 @@
     const main = [false, true].flatMap((floor) => {
       const group = w.main.filter((e) => Plan.ON_FLOOR.includes(e.name) === floor);
       return Array.from({ length: w.rounds }, (_, r) =>
-        group.map((e) => Object.assign({}, e, { note: `Round ${r + 1} of ${w.rounds}`, rest: REST }))).flat();
+        group.flatMap((e) => {
+          const card = Object.assign({}, e, { note: `Round ${r + 1} of ${w.rounds}`, rest: REST, rated: true });
+          if (!e.sides) return [card];
+          return ['L', 'R'].map((side, n) => Object.assign({}, card,
+            { side, sideLabel: e.sides[n], rest: side === 'L' ? 0 : REST }));
+        })).flat();
     });
     const list = [...w.first, ...main, ...w.last];
     const steps = [];
@@ -211,6 +230,7 @@
   function play(steps, type, title) {
     const started = Date.now();
     let i = 0;
+    const ratings = new Map(); // card -> 'easy' | 'right' | 'hard'
     holdScreen();
     unlockSound();
 
@@ -218,11 +238,34 @@
     const quit = () => button('End early', () => {
       if (confirm('End this session without saving?')) home();
     }, 'link');
+    // Three faces. Tap one any time on the card or during the rest after it.
+    const faces = (card) => {
+      const row = el('div', { class: 'faces', role: 'group', 'aria-label': `How was ${card.name}?` });
+      const draw = () => row.replaceChildren(...[['easy', '🙂', 'Easy'], ['right', '😐', 'Just right'], ['hard', '🙁', 'Too hard']]
+        .map(([feel, face, label]) => el('button', {
+          'aria-pressed': String(ratings.get(card) === feel),
+          onclick: () => { ratings.set(card, feel); draw(); },
+        }, el('span', null, face), label)));
+      draw();
+      return row;
+    };
+
+    // One rating per exercise: the hardest one you gave it.
+    function results() {
+      const worst = {};
+      const order = ['easy', 'right', 'hard'];
+      for (const [card, feel] of ratings) {
+        const seen = worst[card.name];
+        if (!seen || order.indexOf(feel) > order.indexOf(seen.feel)) worst[card.name] = { feel, did: card.amount };
+      }
+      return Object.entries(worst);
+    }
+
     const next = () => {
       const last = steps[i];
       i += 1;
-      if (i >= steps.length) return finish(type, title, Math.max(1, Math.round((Date.now() - started) / 60000)));
-      if (last.rest && !steps[i].pause) return rest(last.rest);
+      if (i >= steps.length) return finish(type, title, Math.max(1, Math.round((Date.now() - started) / 60000)), results());
+      if (last.rest && !steps[i].pause) return rest(last);
       step();
     };
     const step = () => (steps[i].pause ? pause(steps[i]) : exercise(steps[i]));
@@ -232,18 +275,19 @@
         bottom(button('I’m ready', () => { unlockSound(); next(); }, 'primary'), quit()));
     }
 
-    function rest(seconds) {
-      const big = el('div', { class: 'big' }, String(seconds), el('small', null, 'rest and breathe'));
+    function rest(done) {
+      const big = el('div', { class: 'big' }, String(done.rest), el('small', null, 'rest and breathe'));
       show(bar(), el('h1', null, `Next: ${steps[i].name}`), big,
-        bottom(button('Skip rest', step, 'primary'), quit()));
-      countdown(seconds, big.firstChild, step);
+        bottom(done.rated ? [small(`How was ${done.name.toLowerCase()}?`), faces(done)] : null,
+          button('Skip rest', step, 'primary'), quit()));
+      countdown(done.rest, big.firstChild, step);
     }
 
     function exercise(e) {
-      const label = el('small', null, e.kind === 'reps' ? e.each || 'reps' : 'seconds');
+      const label = el('small', null, e.kind === 'reps' ? 'reps' : 'seconds');
       const big = el('div', { class: 'big compact' }, String(e.amount), label);
       const cue = el('p', { class: 'cue' });
-      const demo = demonstration(e.name, cue);
+      const demo = demonstration(e.name, cue, e.side);
       const main = button(e.kind === 'reps' ? 'Done' : 'Start timer', null, 'primary');
 
       const run = () => {
@@ -260,12 +304,13 @@
         bar(),
         e.note ? small(e.note) : null,
         el('h1', null, e.name),
+        e.side ? el('p', { class: 'side' }, e.sideLabel) : null,
         muted(e.how),
         demo.link,
         demo.stage,
         cue,
         big,
-        bottom(main, quit()),
+        bottom(e.rated ? faces(e) : null, main, quit()),
       );
       demo.start();
 
@@ -283,13 +328,13 @@
   }
 
   // The mannequin, with a switch to your own video (flow moves) or a link to YouTube (the rest).
-  function demonstration(name, cue) {
+  function demonstration(name, cue, side) {
     const stage = el('div', { class: 'stage' });
     const mannequin = () => {
       const canvas = el('canvas', { class: 'figure', role: 'img', 'aria-label': `Animation of ${name}` });
       stage.replaceChildren(canvas);
       cue.hidden = false;
-      Figure.mount(canvas, name, (text) => { cue.textContent = text; });
+      Figure.mount(canvas, name, (text) => { cue.textContent = text; }, side);
     };
     if (!DemoVideo.CLIPS[name]) {
       const href = `https://www.youtube.com/results?search_query=${encodeURIComponent('how to do ' + name)}`;
@@ -312,16 +357,19 @@
     return { stage, link, start: draw };
   }
 
-  function finish(type, title, mins) {
+  function finish(type, title, mins, rated) {
     releaseScreen();
     const done = (feel) => {
+      if (!test) for (const [name, r] of rated) Plan.rate(state, name, r.feel, r.did);
       record({ date: today(), type, title, minutes: mins, feel });
       home();
     };
     show(
       el('h1', null, 'Done'),
       muted(`${title}, ${mins} min. How did it feel?`),
-      small('Three “easy” in a row and I’ll move you up. “Hard” and I’ll ease off.'),
+      small(type === 'strength'
+        ? (rated.length ? 'Your faces set next time’s reps.' : 'Next time, tap a face on each exercise and I’ll set your reps from it.')
+        : 'Three “easy” in a row and I’ll move you up. “Hard” and I’ll ease off.'),
       bottom(
         button('Easy', () => done('easy')),
         button('Just right', () => done('right'), 'primary'),
@@ -332,34 +380,67 @@
   // ---------- walk or dance ----------
   function cardio() {
     const goal = Plan.PHASES[state.phase - 1].cardio;
-    const log = (title, mins) => {
-      record({ date: today(), type: 'cardio', title, minutes: mins });
-      home();
+    let activity = 'Walk';
+    const field = (id, label, mode) => {
+      const input = el('input', { type: 'number', inputmode: mode, min: '0', step: 'any', id });
+      return { input, row: el('label', { for: id }, el('span', null, label), input) };
     };
-    const timing = (title) => {
+    const mins = field('minutes', 'Minutes', 'numeric');
+    const miles = field('miles', 'Miles', 'decimal');
+    const choices = el('div', { class: 'choices' });
+    const drawChoices = () => choices.replaceChildren(...['Walk', 'Dance'].map((name) =>
+      el('button', { 'aria-pressed': String(activity === name), onclick: () => { activity = name; drawChoices(); } }, name)));
+
+    const form = () => {
+      drawChoices();
+      show(
+        el('h1', null, 'Walk or dance'),
+        muted(goal ? `About ${goal} minutes at a pace where you can still talk.` : 'No target this month. Fill in either one, or both.'),
+        choices,
+        mins.row,
+        miles.row,
+        button('Time it for me', timing),
+        bottom(
+          button('Save', () => {
+            const m = Math.max(0, Number(mins.input.value) || 0);
+            const d = Math.max(0, Number(miles.input.value) || 0);
+            if (!m && !d) return alert('Enter minutes or miles.');
+            const entry = { date: today(), type: 'cardio', title: activity, minutes: Math.round(m) };
+            if (d) entry.distance = d;
+            record(entry);
+            home();
+          }, 'primary'),
+          button('Back', home, 'link')),
+      );
+    };
+
+    const timing = () => {
       const started = Date.now();
       const passed = () => Math.floor((Date.now() - started) / 1000);
       const clock = el('span', null, '0:00');
       show(
-        el('h1', null, title),
-        muted(`Aim for about ${goal} minutes at a pace where you can still talk.`),
+        el('h1', null, activity),
+        muted('Tap Stop when you’re done.'),
         el('div', { class: 'big' }, clock),
         bottom(
-          button('Finish', () => log(title, Math.max(1, Math.round(passed() / 60))), 'primary'),
-          button('Cancel', home, 'link')),
+          button('Stop', () => { mins.input.value = String(Math.max(1, Math.round(passed() / 60))); form(); }, 'primary'),
+          button('Cancel', form, 'link')),
       );
       ticker = setInterval(() => {
         clock.textContent = `${Math.floor(passed() / 60)}:${String(passed() % 60).padStart(2, '0')}`;
       }, 500);
     };
-    show(
-      el('h1', null, 'Walk or dance'),
-      muted(`About ${goal} minutes. For dancing, put on a few songs you love.`),
-      button('Start a walk', () => timing('Walk'), 'primary'),
-      button('Start dancing', () => timing('Dance'), 'primary'),
-      button(`I already did ${goal} minutes`, () => log('Walk or dance', goal)),
-      bottom(button('Back', home, 'link')),
-    );
+    form();
+  }
+
+  function cardioHistory() {
+    const recent = state.log.filter((l) => l.type === 'cardio').slice(-7).reverse();
+    return el('div', { class: 'card' },
+      recent.length
+        ? el('ul', null, recent.map((l) => el('li', null,
+          el('span', null, `${new Date(l.date + 'T12:00:00').toLocaleDateString(undefined, { weekday: 'short', month: 'short', day: 'numeric' })} · ${l.title}`),
+          el('span', { class: 'muted' }, [l.minutes ? `${l.minutes} min` : '', l.distance ? `${l.distance} mi` : ''].filter(Boolean).join(' · ')))))
+        : small('Your walks and dances will show here.'));
   }
 
   // ---------- progress ----------
@@ -389,6 +470,9 @@
 
       el('h2', null, 'Where you are'),
       checkinCard(),
+
+      el('h2', null, 'Walks and dances'),
+      cardioHistory(),
 
       el('h2', null, 'Your video'),
       el('div', { class: 'card' },

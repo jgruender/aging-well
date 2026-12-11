@@ -68,3 +68,15 @@ test('drinks: only logged days count', () => {
   const s = W.summarize(st, TODAY);
   assert.deepStrictEqual(s.drinks, { days: 2, water: 5, tea: 1 });
 });
+
+test('each night is compared with its own weekday goal', () => {
+  const st = P.fresh('2026-12-01');
+  S.startPlan(st, '2026-12-01');
+  S.setPhase(st, S.STEPS, '2026-12-01'); // goals: Mon/Tue/Sun 00:00, Wed-Fri 01:30, Sat 00:30
+  S.set(st, '2026-12-15', { bed: '00:00', wake: '09:00' }); // woke Tue, evening Mon: on goal
+  S.set(st, '2026-12-18', { bed: '01:30', wake: '09:00' }); // woke Fri, evening Thu: on goal
+  S.set(st, '2026-12-20', { bed: '00:30', wake: '09:00' }); // woke Sun, evening Sat: on goal
+  const s = W.summarize(st, TODAY);
+  assert.strictEqual(s.sleep.bedDrift, 0);
+  assert.ok(W.advise(s).well.some((t) => t.includes('Bedtime stayed close')));
+});

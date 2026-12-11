@@ -9,7 +9,6 @@
   const Sleep = need('Sleep', './sleep.js');
 
   const before = (date, n) => new Date(Date.parse(date + 'T12:00:00Z') - n * 86400000).toISOString().slice(0, 10);
-  const clockOf = (min) => { const m = ((min % 1440) + 1440) % 1440; return `${String(Math.floor(m / 60)).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`; };
   const avg = (list) => (list.length ? Math.round(list.reduce((s, n) => s + n, 0) / list.length) : null);
 
   // The 7 days before `date` (yesterday back a week); today is still in progress.
@@ -43,17 +42,19 @@
       }
     }
 
-    const logged = days.map((d) => Hydration.get(state, d)).filter((h) => h.water + h.tea > 0);
-    const drinks = { days: logged.length, water: avg(logged.map((h) => h.water)), tea: avg(logged.map((h) => h.tea)) };
+    const tracked = days.map((d) => Hydration.get(state, d)).filter((h) => h.water + h.tea > 0);
+    const drinks = { days: tracked.length, water: avg(tracked.map((h) => h.water)), tea: avg(tracked.map((h) => h.tea)) };
 
-    const plan = Sleep.schedule(state);
-    const nights = days.map((d) => Sleep.get(state, d)).filter(Boolean);
+    const plan = Sleep.schedule(state, date); // tonight's targets, null until the plan starts
+    const logged = days.map((d) => [d, Sleep.get(state, d)]).filter(([, n]) => n);
+    const nights = logged.map(([, n]) => n);
+    const mean = (f) => avg(logged.map(([d, n]) => f(Sleep.forWake(state, d), n)));
     const sleep = {
       nights: nights.length,
       total: avg(nights.map((n) => Sleep.duration(n.bed, n.wake))),
       windDown: Sleep.windDown(nights),
-      bedDrift: plan && nights.length ? avg(nights.map((n) => Sleep.drift(plan.bed, n.bed))) : null,
-      wakeDrift: plan && nights.length ? avg(nights.map((n) => Sleep.drift(plan.wake, n.wake))) : null,
+      bedDrift: plan && nights.length ? mean((p, n) => Sleep.drift(p.bed, n.bed)) : null,
+      wakeDrift: plan && nights.length ? mean((p, n) => Sleep.drift(p.wake, n.wake)) : null,
       plan,
     };
 
@@ -79,7 +80,7 @@
 
     if (sleep.nights >= 3 && sleep.bedDrift > 30) {
       drifted.push(`Bedtime ran ${Sleep.gap(sleep.bedDrift)} than planned, on average.`);
-      next = `Aim for your ${Sleep.clock(sleep.plan.bed)} bedtime once or twice this week. It averaged ${Sleep.gap(sleep.bedDrift)} than plan.`;
+      next = `Try for ${Sleep.clock(sleep.plan.bed)} tonight and see how it feels. This week ran ${Sleep.gap(sleep.bedDrift)} than plan.`;
     }
     const wd = sleep.windDown;
     if (wd && wd.nights >= 3 && sleep.plan) {

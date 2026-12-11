@@ -2,7 +2,7 @@
   'use strict';
   const KEY = 'calisthenics.v3'; // a new name starts everyone from zero
   const TEST_KEY = 'calisthenics.test.v3';
-  const VERSION = 17; // matches the number in sw.js
+  const VERSION = 18; // matches the number in sw.js
   const REST = 12; // seconds between strength exercises
   const app = document.getElementById('app');
 
@@ -122,6 +122,9 @@
   }
 
   const dateBack = (n) => new Date(Date.parse(today() + 'T12:00:00Z') - n * 86400000).toISOString().slice(0, 10);
+  // The evening a night belongs to: before noon it is still last evening's night.
+  const nightOf = () => (new Date().getHours() < 12 ? dateBack(1) : today());
+
   const dayName = (date) => new Date(date + 'T12:00:00').toLocaleDateString(undefined, { weekday: 'short' });
 
   const amountText = (e) => (e.kind === 'reps' ? `${e.amount} ${e.each || 'reps'}` : `${e.amount} sec`);
@@ -598,7 +601,7 @@
 
       el('h2', null, 'Sleep'),
       el('div', { class: 'group' },
-        setting('moon', 'Sleep plan', Sleep.schedule(state) ? `Step ${Sleep.schedule(state).phase} of 6 · bed ${Sleep.clock(Sleep.schedule(state).bed)}, wake ${Sleep.clock(Sleep.schedule(state).wake)}` : 'Start your 6-step plan', () => sleepPlan())),
+        setting('moon', 'Sleep plan', Sleep.schedule(state, nightOf()) ? `Step ${Sleep.schedule(state, nightOf()).phase} of ${Sleep.STEPS} · tonight ${Sleep.clock(Sleep.schedule(state, nightOf()).bed)}, wake ${Sleep.clock(Sleep.schedule(state, nightOf()).wake)}` : `Start your ${Sleep.STEPS}-step plan`, () => sleepPlan())),
 
       el('h2', null, 'App'),
       el('div', { class: 'group' },
@@ -697,14 +700,14 @@
   }
 
   // ---------- sleep ----------
-  const planLine = (p) => `Plan ${Sleep.clock(p.bed)} to ${Sleep.clock(p.wake)} · ${Sleep.length(Sleep.duration(p.bed, p.wake))} · screens off ${Sleep.clock(p.screensAt)}`;
+  const planLine = (p) => `Tonight ${Sleep.clock(p.bed)} to ${Sleep.clock(p.wake)} · ${Sleep.length(Sleep.duration(p.bed, p.wake))} · screens off ${Sleep.clock(p.screensAt)}`;
 
   function sleepCard() {
-    const plan = Sleep.schedule(state);
+    const plan = Sleep.schedule(state, nightOf()); // tonight's targets
     if (!plan) {
       return el('div', { class: 'card' },
         el('p', null, el('b', null, 'Sleep')),
-        small('A gentle 6-step plan toward later mornings that start earlier, and screens off before bed.'),
+        small('A gentle plan toward your own bedtime each night, a 9:00 wake, and screens off before bed.'),
         button('See the sleep plan', () => sleepPlan(), 'primary'));
     }
     const p = Sleep.pending(state, Date.now());
@@ -735,10 +738,11 @@
     }
     if (last) {
       const typical = Sleep.typical(state, today());
+      const was = Sleep.forWake(state, today()); // last night's targets
       return el('div', { class: 'card' },
         el('p', null, el('b', null, 'Last night'), el('span', { class: 'tick' }, ' ✓')),
         el('p', { class: 'sleep-total' }, Sleep.length(Sleep.duration(last.bed, last.wake))),
-        small(`Bed ${Sleep.clock(last.bed)} (${Sleep.gap(Sleep.drift(plan.bed, last.bed))}) · Up ${Sleep.clock(last.wake)} (${Sleep.gap(Sleep.drift(plan.wake, last.wake))})`),
+        small(`Bed ${Sleep.clock(last.bed)} (${Sleep.gap(Sleep.drift(was.bed, last.bed))}) · Up ${Sleep.clock(last.wake)} (${Sleep.gap(Sleep.drift(was.wake, last.wake))})`),
         last.screens ? small(`Screens off ${Sleep.duration(last.screens, last.bed)} min before bed`) : null,
         typical ? small(`A typical night lately: ${Sleep.length(typical.total)}`) : null,
         el('div', { class: 'choices' }, button('Screens off', screensOff), button('Going to sleep', goingToSleep)),
@@ -756,26 +760,31 @@
     return { input, row: el('label', null, el('span', null, label), input) };
   }
 
-  // The six steps, where you are, and what moves you up. You make the final call.
+  // Where you are among the steps, this step's bedtimes, and what moves you up. You make the final call.
   function sleepPlan() {
-    const plan = Sleep.schedule(state);
+    const plan = Sleep.schedule(state, nightOf());
     const ready = Sleep.readiness(state, today());
     const change = (n) => () => { Sleep.setPhase(state, n, today()); save(); sleepPlan(); };
     const row = (c) => el('li', null, el('span', null, c.label),
       el('span', { class: c.have >= c.need ? 'tick' : 'muted' }, c.flag ? (c.have ? 'yes' : 'not yet') : `${Math.min(c.have, c.need)} / ${c.need}`));
-    const steps = Sleep.PHASES.map((p, i) => el('li', { class: plan && plan.phase === i + 1 ? 'now' : '' },
-      el('span', null, `${i + 1}. ${p.name}`),
-      el('span', { class: 'muted' }, `${Sleep.clock(p.bed).replace(' AM', '')} · ${Sleep.clock(p.wake).replace(' AM', '')}`)));
+    const days = Sleep.week(state) || [];
+    const bar = el('div', { class: 'bar', 'aria-label': plan ? `Step ${plan.phase} of ${Sleep.STEPS}` : 'Steps' },
+      Array.from({ length: Sleep.STEPS }, (_, i) => el('i', { class: plan && i + 1 < plan.phase ? 'done' : plan && i + 1 === plan.phase ? 'next' : '' })));
 
     show(
       el('h1', null, 'Sleep plan'),
-      muted('From about 3:00 to 10:00 now, to 1:30 to 9:00. Six small steps, about a month each. Waking earlier comes first, then bedtime. Screens go off earlier before bed as you go.'),
-      plan ? el('div', { class: 'card' },
-        el('p', null, el('b', null, `Step ${plan.phase} of 6: ${plan.name}`)),
-        el('p', null, `Bed ${Sleep.clock(plan.bed)} · Wake ${Sleep.clock(plan.wake)}`),
-        small(`Screens off ${plan.screens} min before bed, at ${Sleep.clock(plan.screensAt)}`)) : null,
-      el('h2', null, 'The steps (bed · wake, AM)'),
-      el('div', { class: 'card' }, el('ul', { class: 'steps' }, steps)),
+      muted('Wake at 9:00 every day, and go to bed at your own time each night. Twelve small steps of about two weeks, 15 minutes at a time. Waking earlier comes first. Screens go off 45 minutes before bed by the end.'),
+      plan ? [
+        el('div', { class: 'card' },
+          el('p', null, el('b', null, `Step ${plan.phase} of ${Sleep.STEPS}: ${plan.name}`)),
+          bar,
+          el('p', null, `Wake ${Sleep.clock(plan.wake)} every day`),
+          small(`Screens off ${plan.screens} min before bed`)),
+        el('h2', null, 'Bedtime by night: this step, then your goal'),
+        el('div', { class: 'card' }, el('ul', null, days.map((d) => el('li', null,
+          el('span', null, d.day),
+          el('span', { class: d.now === d.goal ? 'tick' : 'muted' }, `${Sleep.clock(d.now)} → ${Sleep.clock(d.goal)}`))))),
+      ] : null,
       plan && ready ? [
         el('h2', null, 'To move to the next step'),
         el('div', { class: 'card' },
@@ -783,14 +792,17 @@
           ready.ready ? button('Move me up', change(plan.phase + 1), 'primary') : null),
         ready.ready ? null : button('Move up anyway', change(plan.phase + 1), 'dim'),
       ] : null,
-      plan && plan.phase > 1 ? button('Go back a step', change(plan.phase - 1), 'link') : null,
       plan && !ready ? small('You are on the final step. Keep your rhythm.') : null,
-      !plan ? button('Start my sleep plan', () => { Sleep.startPlan(state, today()); save(); redraw(); }, 'primary') : null,
+      plan && plan.phase > 1 ? button('Go back a step', change(plan.phase - 1), 'link') : null,
+      !plan ? [
+        el('div', { class: 'card' }, small('Your goals: Mon, Tue and Sun at 12:00 AM. Wed to Fri at 1:30 AM. Sat at 12:30 AM. A night counts for the evening it starts on.')),
+        button('Start my sleep plan', () => { Sleep.startPlan(state, today()); save(); redraw(); }, 'primary'),
+      ] : null,
       bottom(button('Back', redraw, 'link')));
   }
 
   function sleepLog(wakeNow, note) {
-    const plan = Sleep.schedule(state);
+    const plan = Sleep.forWake(state, today()); // the night that ended this morning
     const last = Sleep.get(state, today());
     const bed = timeField('Went to bed', last ? last.bed : plan.bed);
     const wake = timeField('Woke up', typeof wakeNow === 'string' ? wakeNow : last ? last.wake : plan.wake);
@@ -804,7 +816,7 @@
     update();
     show(
       el('h1', null, 'Last night'),
-      muted(note || `${planLine(plan)}. Set the times that actually happened.`),
+      muted(note || `${planLine(plan).replace('Tonight', 'Plan')}. Set the times that actually happened.`),
       el('div', { class: 'card' }, bed.row, wake.row, screens.row, total),
       button('Save', () => {
         if (!bed.input.value || !wake.input.value || bed.input.value === wake.input.value) return alert('Pick two different times.');
@@ -916,7 +928,7 @@
   }
 
   function sleepTab() {
-    const plan = Sleep.schedule(state);
+    const plan = Sleep.schedule(state, nightOf());
     const typical = Sleep.typical(state, today());
     const nights = [0, 1, 2, 3, 4, 5, 6].map((n) => [dateBack(n), Sleep.get(state, dateBack(n))]).filter(([, e]) => e);
     shell('sleep',
@@ -928,7 +940,7 @@
         nights.length
           ? el('ul', null, nights.map(([d, e]) => el('li', null,
             el('span', null, dayName(d)),
-            el('span', { class: 'muted' }, `${Sleep.length(Sleep.duration(e.bed, e.wake))}${plan ? ' · bed ' + Sleep.gap(Sleep.drift(plan.bed, e.bed)) : ''}`))))
+            el('span', { class: 'muted' }, `${Sleep.length(Sleep.duration(e.bed, e.wake))}${plan ? ' · bed ' + Sleep.gap(Sleep.drift(Sleep.forWake(state, d).bed, e.bed)) : ''}`))))
           : small('Your nights will show here.'),
         typical ? small(`A typical night lately: ${Sleep.length(typical.total)}${typical.bedDrift !== null ? ` · bedtime ${Sleep.gap(typical.bedDrift)}` : ''}`) : null),
       button('Sleep plan', () => sleepPlan(), 'dim'));

@@ -1,142 +1,221 @@
-// Exercise library and plan builder. No screen code here, so it can be tested in Node.
+// The 6-month movement program and its progression rules. No screen code, so it runs in Node.
+// This file is public: keep personal and health details out of it.
 (function (root) {
   'use strict';
 
-  // Each ladder goes from easiest to hardest. [name, how to do it, type, impact]
-  // type: 'reps' or 'time' (seconds). impact: true means it involves jumping.
-  const LADDERS = {
-    push: [
-      ['Wall push-up', 'Hands on a wall at shoulder height. Keep your body straight and bring your chest to the wall.', 'reps'],
-      ['Incline push-up', 'Hands on a sturdy table or counter. Lower your chest to the edge, then press away.', 'reps'],
-      ['Knee push-up', 'Knees on the floor, straight line from knees to head. Lower your chest, then press up.', 'reps'],
-      ['Push-up', 'Straight line from heels to head. Elbows angled back, chest close to the floor.', 'reps'],
-      ['Decline push-up', 'Feet on a chair, hands on the floor. Lower slowly and press up.', 'reps'],
-    ],
-    legs: [
-      ['Chair sit-to-stand', 'Sit on a chair, stand up fully, then sit back down with control.', 'reps'],
-      ['Bodyweight squat', 'Feet shoulder width. Sit back and down, chest up, then stand tall.', 'reps'],
-      ['Reverse lunge', 'Step back and lower both knees. Push through the front foot to return. Alternate legs.', 'reps'],
-      ['Split squat', 'One foot forward, one back. Lower straight down. Do all reps, then switch.', 'reps'],
-      ['Jump squat', 'Squat, jump, and land softly straight into the next squat.', 'reps', true],
-    ],
-    hips: [
-      ['Glute bridge', 'On your back, knees bent. Lift your hips until your body is straight from knees to shoulders.', 'reps'],
-      ['Glute bridge hold', 'Lift into a bridge and hold, squeezing your glutes.', 'time'],
-      ['Single-leg bridge', 'Bridge with one leg straight in the air. Do all reps, then switch.', 'reps'],
-    ],
-    back: [
-      ['Prone Y raise', 'Lie face down, arms in a Y. Lift arms and chest slightly, pause, lower.', 'reps'],
-      ['Superman', 'Lie face down. Lift arms and legs together, pause, lower.', 'reps'],
-      ['Reverse snow angel', 'Face down, arms hovering. Sweep them from overhead to your hips and back.', 'reps'],
-    ],
-    core: [
-      ['Dead bug', 'On your back, arms and knees up. Slowly extend the opposite arm and leg, keeping your lower back down.', 'time'],
-      ['Knee plank', 'Forearms and knees on the floor, body straight, stomach tight.', 'time'],
-      ['Plank', 'Forearms and toes on the floor, body straight. Do not let your hips sag.', 'time'],
-      ['Hollow hold', 'On your back, lift shoulders and legs a little. Press your lower back into the floor.', 'time'],
-    ],
-    cardio: [
-      ['March in place', 'Lift your knees high and swing your arms.', 'time'],
-      ['Step jacks', 'Jumping jacks without the jump: step one foot out at a time.', 'time'],
-      ['Jumping jacks', 'Jump feet out as arms go overhead, then back.', 'time', true],
-      ['Mountain climbers', 'From a push-up position, drive your knees to your chest one at a time.', 'time'],
-      ['Burpee', 'Squat, kick back to a plank, jump feet in, stand and hop.', 'time', true],
-    ],
-    mobility: [
-      ['Cat-cow', 'On hands and knees, slowly arch and round your back.', 'time'],
-      ['World’s greatest stretch', 'Lunge forward, hand to the floor, rotate your other arm to the ceiling. Switch sides.', 'time'],
-      ['Downward dog', 'Hips high, push the floor away, heels reaching down.', 'time'],
-      ['Hip flexor stretch', 'Half kneel and gently push your hips forward. Switch sides.', 'time'],
-      ['Child’s pose', 'Sit back on your heels, arms forward, breathe slowly.', 'time'],
-      ['Deep squat hold', 'Sink into a low squat, holding something for balance if needed.', 'time'],
-    ],
+  // [how to do it, 'reps' or 'time']
+  const EXERCISES = {
+    // morning flow
+    'Heel lifts': ['Rise onto your toes and lower. Hold something if you like.', 'time'],
+    'Body waves': ['Reach up, then soften forward and sweep your arms back. Keep your head above your heart.', 'time'],
+    'Trunk twists': ['Turn your upper body gently side to side, arms loose in front.', 'time'],
+    'Arm waves': ['Float one arm up as the other comes down.', 'time'],
+    'Dead arms': ['Turn side to side and let your arms swing like ropes.', 'time'],
+    'Golf swings': ['Hands together, swing from one shoulder, down low, up to the other.', 'time'],
+    'Marches': ['Lift one knee, then the other. Go as high as feels steady.', 'time'],
+    'Ballet squats': ['Wide stance, toes out. Dip a little and rise as your arms float up.', 'time'],
+    'Horse stance': ['Wide stance, hands together, sink only as low as is comfortable. Breathe.', 'time'],
+    // morning strength
+    'Close knee push-up': ['On your knees, hands close together. Chest to the floor.', 'reps'],
+    'Knee chaturanga': ['On your knees, elbows brushing your ribs as you lower.', 'reps'],
+    'Knee push-up': ['On your knees, hands under shoulders. Chest to the floor.', 'reps'],
+    'Wide knee push-up': ['On your knees, hands wider than shoulders. Chest to the floor.', 'reps'],
+    'Knee pike push-up': ['Hips high, lower your head toward your hands. Skip it if you feel woozy.', 'reps'],
+    'Push-up': ['Straight line from heels to head. Chest close to the floor.', 'reps'],
+    'Plank': ['On your forearms, body straight. Keep breathing.', 'time'],
+    // strength days
+    'Bench sit-to-stand': ['Sit back onto the bench slowly, then stand up tall.', 'reps'],
+    'Bodyweight squat': ['Sit back and down, chest up, then stand tall.', 'reps'],
+    'One-arm dumbbell row': ['One hand on the bench, flat back. Pull the weight to your hip. Do both sides.', 'reps'],
+    'Glute bridge': ['On your back, knees bent. Lift your hips, pause, lower.', 'reps'],
+    'Dead bug': ['On your back. Slowly reach the opposite arm and leg away, lower back down.', 'time'],
+    'Bird dog': ['On hands and knees. Reach the opposite arm and leg long, pause, switch.', 'time'],
+    'Reverse lunge': ['Hold something steady. Step back, lower gently, return. Do both sides.', 'reps'],
+    'Seated dumbbell press': ['Sit tall on the bench. Press the weights overhead, breathing out.', 'reps'],
+    'Dumbbell deadlift': ['Soft knees, flat back. Tip forward from the hips, then stand tall.', 'reps'],
+    'Deep squat hold': ['Sink as low as is comfortable, holding something for balance.', 'time'],
+    // pull-up path
+    'Supported hang': ['Hold the bar with your feet staying on the floor. Take only as much weight as is comfortable.', 'time'],
+    'Shoulder pulls': ['Hang with straight arms. Draw your shoulders down, then relax.', 'reps'],
+    'Slow lowering': ['Step up so your chin is over the bar, then lower as slowly as you can.', 'reps'],
+    'Band-assisted pull-up': ['Knee or foot in the band. Pull your chin over the bar, lower slowly.', 'reps'],
+    // jumping path
+    'Gentle bounces': ['Bounce lightly, toes barely leaving the floor.', 'time'],
+    'Small hops': ['Small two-foot hops. Land quietly with soft knees.', 'time'],
+    'Squat hop': ['Dip into a shallow squat, hop, and land softly. Reset each time.', 'reps'],
+    // floor path
+    'Floor get-up': ['From one knee, stand up at your own pace.', 'reps'],
   };
 
-  const GOALS = { strength: 'Build strength', lean: 'Lose weight', mobility: 'Move better' };
+  // Done lying or kneeling.
+  const ON_FLOOR = ['Close knee push-up', 'Knee chaturanga', 'Knee push-up', 'Wide knee push-up', 'Knee pike push-up', 'Push-up', 'Plank', 'Glute bridge', 'Dead bug', 'Bird dog'];
 
-  // The order of day types through a week, per goal.
-  const ROTATION = {
-    strength: ['push', 'legs', 'full', 'push', 'legs'],
-    lean: ['burn', 'full', 'burn', 'legs', 'burn'],
-    mobility: ['flow', 'full', 'flow', 'legs', 'flow'],
-  };
+  const FLOW = ['Heel lifts', 'Body waves', 'Trunk twists', 'Arm waves', 'Dead arms', 'Golf swings', 'Marches', 'Ballet squats', 'Horse stance'];
 
-  const DAYS = {
-    push: { title: 'Upper body', slots: ['push', 'back', 'push', 'core'] },
-    legs: { title: 'Legs and hips', slots: ['legs', 'hips', 'legs', 'core'] },
-    full: { title: 'Full body', slots: ['push', 'legs', 'back', 'hips', 'core'] },
-    burn: { title: 'Sweat circuit', slots: ['cardio', 'legs', 'cardio', 'push', 'core'] },
-    flow: { title: 'Mobility flow', slots: ['mobility', 'mobility', 'mobility', 'mobility', 'mobility', 'core'] },
-  };
+  const PHASES = [
+    { name: 'Show up', months: 'Month 1', cardio: 20, gate: { days: 28, strength: 8 } },
+    { name: 'Build', months: 'Months 2–3', cardio: 30, gate: { days: 56, strength: 18 } },
+    { name: 'Move freely', months: 'Months 4–6', cardio: 40, gate: null },
+  ];
 
-  const WEEKS = 4;
+  // Three different strength days per phase, for variety.
+  const STRENGTH = [
+    [
+      ['Bench sit-to-stand', 'One-arm dumbbell row', 'Glute bridge', 'Dead bug', 'Supported hang'],
+      ['Reverse lunge', 'Seated dumbbell press', 'Bird dog', 'Glute bridge', 'Supported hang'],
+      ['Bench sit-to-stand', 'Dumbbell deadlift', 'Dead bug', 'Bird dog', 'Supported hang'],
+    ],
+    [
+      ['Bodyweight squat', 'One-arm dumbbell row', 'Push-up', 'Dead bug', 'Shoulder pulls'],
+      ['Reverse lunge', 'Seated dumbbell press', 'Glute bridge', 'Bird dog', 'Supported hang'],
+      ['Dumbbell deadlift', 'Push-up', 'One-arm dumbbell row', 'Deep squat hold', 'Shoulder pulls'],
+    ],
+    [
+      ['Bodyweight squat', 'Push-up', 'One-arm dumbbell row', 'Deep squat hold', 'Band-assisted pull-up'],
+      ['Reverse lunge', 'Seated dumbbell press', 'Dead bug', 'Bird dog', 'Slow lowering'],
+      ['Dumbbell deadlift', 'Push-up', 'Glute bridge', 'Deep squat hold', 'Band-assisted pull-up'],
+    ],
+  ];
 
-  function startStep(profile) {
-    let step = { new: 0, some: 1, strong: 2 }[profile.level] || 0;
-    if (profile.age === '50+') step = Math.max(0, step - 1);
-    return step;
+  const JUMPS = [
+    { name: 'Heel lifts', ready: '20 heel lifts feel easy', phase: 1, amount: 30 },
+    { name: 'Gentle bounces', ready: '30 seconds, with no joint pain the next day', phase: 2, amount: 20 },
+    { name: 'Small hops', ready: 'Your landings are quiet and controlled', phase: 3, amount: 20 },
+    { name: 'Squat hop', ready: 'You feel springy, not jarred', phase: 3, amount: 5 },
+  ];
+
+  const GETUPS = ['Use the bench to help you up', 'Use one hand only', 'No hands, smooth and unrushed'];
+
+  const CHECKS = [
+    ['pushups', 'Knee push-ups in one go'],
+    ['plank', 'Plank hold (seconds)'],
+    ['sitstand', 'Sit-to-stands in 30 seconds'],
+    ['hang', 'Hang, feet touching floor (seconds)'],
+  ];
+
+  const fresh = (today) => ({
+    started: today, phase: 1, phaseStarted: today, jump: 1, getup: 1,
+    morning: 0, strength: 0, log: [], checkins: [],
+  });
+
+  const dayNumber = (s) => Math.round(Date.parse(s + 'T12:00:00Z') / 86400000);
+  const daysBetween = (a, b) => dayNumber(b) - dayNumber(a);
+  const weekday = (s) => new Date(s + 'T12:00:00Z').getUTCDay(); // 0 = Sunday
+  const clamp = (n, lo, hi) => Math.max(lo, Math.min(hi, n));
+
+  // After a week or more away, start gentler.
+  function comingBack(state, today) {
+    const last = state.log[state.log.length - 1];
+    return !!last && daysBetween(last.date, today) >= 7;
   }
 
-  // Pick an exercise from a ladder. `offset` varies the choice when a slot repeats.
-  function pick(pattern, step, offset, lowImpact) {
-    const list = LADDERS[pattern].filter((e) => !(lowImpact && e[3]));
-    if (pattern === 'mobility') return list[offset % list.length];
-    const top = Math.min(step + 1, list.length - 1);
-    return list[Math.max(0, top - (offset % 2))];
+  function make(name, amount) {
+    const [how, kind] = EXERCISES[name];
+    return { name, how, kind, amount };
   }
 
-  // adjust: -3..3, nudged by how hard past workouts felt.
-  function buildWorkout(profile, dayIndex, adjust) {
-    const perWeek = Number(profile.days);
-    const week = Math.floor(dayIndex / perWeek);
-    const type = ROTATION[profile.goal][dayIndex % perWeek];
-    const day = DAYS[type];
-    const lowImpact = profile.age === '50+' || profile.level === 'new';
-    const step = startStep(profile) + (week >= 2 ? 1 : 0);
-    const push = Math.max(-3, Math.min(3, adjust || 0));
+  function morning(state, today, pushupsOnly) {
+    const weeks = Math.floor(daysBetween(state.phaseStarted, today) / 7);
+    const seconds = state.phase === 1 ? 30 : state.phase === 2 ? Math.min(60, 30 + weeks * 5) : 60;
+    const back = comingBack(state, today) ? 1 : 0;
+    const reps = Math.max(3, 5 + state.morning - back);
+    const names = ['Close knee push-up', 'Knee chaturanga', 'Knee push-up', 'Wide knee push-up', 'Knee pike push-up'];
+    if (state.phase > 1) names[2] = 'Push-up';
+    const floor = names.map((n) => make(n, reps)).concat(make('Plank', Math.max(15, 30 + (state.morning - back) * 5)));
+    if (pushupsOnly) return floor;
+    return FLOW.map((n) => make(n, seconds)).concat(floor);
+  }
 
-    const reps = Math.max(5, { new: 8, some: 10, strong: 12 }[profile.level] + week + push);
-    const secs = Math.max(15, { new: 20, some: 30, strong: 40 }[profile.level] + week * 5 + push * 5);
-    const rounds = type === 'flow' ? 2 : (profile.level === 'new' && week < 2 ? 2 : 3);
-    const rest = type === 'flow' ? 10 : type === 'burn' ? 20 : 40;
+  // Which of the three strength days is next.
+  function strengthDay(state) {
+    return state.log.filter((l) => l.type === 'strength').length % 3;
+  }
 
-    const seen = {};
-    const exercises = day.slots.map((pattern) => {
-      const n = seen[pattern] || 0;
-      seen[pattern] = n + 1;
-      const offset = pattern === 'mobility' ? n + dayIndex : n;
-      const [name, how, kind] = pick(pattern, step, offset, lowImpact);
-      return { name, how, kind, amount: kind === 'reps' ? reps : secs };
+  function strength(state, today) {
+    const level = state.strength - (comingBack(state, today) ? 2 : 0);
+    const reps = clamp(8 + level, 5, 15);
+    const secs = clamp(30 + level * 5, 15, 60);
+    const hang = clamp(10 + level * 5, 10, 40);
+    // Standing work first and floor work together, so you change height as little as possible.
+    const names = [...STRENGTH[state.phase - 1][strengthDay(state)]]
+      .sort((a, b) => ON_FLOOR.includes(a) - ON_FLOOR.includes(b));
+    const list = names.map((n) => {
+      if (n === 'Supported hang') return make(n, hang);
+      if (n === 'Slow lowering') return make(n, clamp(3 + level, 2, 6));
+      return make(n, EXERCISES[n][1] === 'reps' ? reps : secs);
     });
-
-    return { index: dayIndex, week: week + 1, title: day.title, rounds, rest, exercises };
+    const jump = JUMPS[state.jump - 1];
+    const jumpStep = make(jump.name, jump.amount);
+    jumpStep.note = 'Jumping path';
+    const getup = make('Floor get-up', 3);
+    getup.how = `${GETUPS[state.getup - 1]}. Take your time.`;
+    getup.note = 'Floor path';
+    return { rounds: 2, first: [jumpStep], main: list, last: [getup] };
   }
 
-  function totalDays(profile) {
-    return Number(profile.days) * WEEKS;
+  const todayType = (today) => ([1, 3, 5].includes(weekday(today)) ? 'strength' : 'cardio');
+
+  // "Easy" three times in a row moves you up. "Hard" eases off straight away.
+  function applyFeel(state, type, feel) {
+    if (type !== 'morning' && type !== 'strength') return;
+    if (feel === 'hard') state[type] = clamp(state[type] - 1, -3, 7);
+    if (feel === 'easy') {
+      const recent = state.log.filter((l) => l.type === type && l.feel).slice(-3);
+      if (recent.length === 3 && recent.every((l) => l.feel === 'easy' && !l.used)) {
+        state[type] = clamp(state[type] + 1, -3, 7);
+        recent.forEach((l) => { l.used = true; });
+      }
+    }
   }
 
-  function estimateMinutes(w) {
-    const one = w.exercises.reduce((s, e) => s + (e.kind === 'time' ? e.amount : e.amount * 3) + w.rest, 0);
-    return Math.max(5, Math.round((one * w.rounds) / 60));
+  function record(state, entry) {
+    state.log.push(entry);
+    applyFeel(state, entry.type, entry.feel);
   }
 
-  // Dates are 'YYYY-MM-DD' strings. Streak = weeks in a row (ending this week or last) with a workout.
-  function weekStreak(dates, today) {
-    const monday = (s) => {
-      const d = new Date(s + 'T12:00:00Z');
-      d.setUTCDate(d.getUTCDate() - ((d.getUTCDay() + 6) % 7));
-      return Math.round(d.getTime() / 604800000);
-    };
-    const weeks = new Set(dates.map(monday));
-    let w = monday(today);
-    if (!weeks.has(w)) w -= 1;
+  function morningsInLast(state, today, days) {
+    return new Set(state.log
+      .filter((l) => l.type === 'morning' && daysBetween(l.date, today) < days && daysBetween(l.date, today) >= 0)
+      .map((l) => l.date)).size;
+  }
+
+  // Are you ready for the next phase? You always make the final call.
+  function readiness(state, today) {
+    const gate = PHASES[state.phase - 1].gate;
+    if (!gate) return null;
+    const sessions = state.log.filter((l) => l.type === 'strength' && l.date >= state.phaseStarted);
+    const checks = [
+      { label: `${gate.days} days in this phase`, have: daysBetween(state.phaseStarted, today), need: gate.days },
+      { label: 'Mornings in the last 4 weeks', have: morningsInLast(state, today, 28), need: 20 },
+      { label: 'Strength sessions this phase', have: sessions.length, need: gate.strength },
+    ];
+    const recent = sessions.slice(-3);
+    const comfortable = recent.length === 3 && recent.every((l) => l.feel !== 'hard');
+    return { checks, comfortable, ready: comfortable && checks.every((c) => c.have >= c.need) };
+  }
+
+  function canJumpUp(state, today) {
+    const next = JUMPS[state.jump];
+    if (!next || state.phase < next.phase) return false;
+    // The last step waits until about month 6.
+    return state.jump < 3 || daysBetween(state.phaseStarted, today) >= 56;
+  }
+
+  // Days in a row with anything logged, counting back from today or yesterday.
+  function streak(state, today) {
+    const days = new Set(state.log.map((l) => dayNumber(l.date)));
+    let d = dayNumber(today);
+    if (!days.has(d)) d -= 1;
     let n = 0;
-    while (weeks.has(w)) { n += 1; w -= 1; }
+    while (days.has(d)) { n += 1; d -= 1; }
     return n;
   }
 
-  const api = { LADDERS, GOALS, WEEKS, buildWorkout, totalDays, estimateMinutes, weekStreak };
+  const api = {
+    EXERCISES, ON_FLOOR, FLOW, PHASES, STRENGTH, JUMPS, GETUPS, CHECKS,
+    fresh, morning, strength, strengthDay, todayType, record, readiness, canJumpUp, streak,
+    comingBack, daysBetween,
+  };
   if (typeof module !== 'undefined') module.exports = api;
   else root.Plan = api;
 })(this);

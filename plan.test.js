@@ -2,45 +2,91 @@ const test = require('node:test');
 const assert = require('node:assert');
 const P = require('./plan.js');
 
-const each = (fn) => {
-  for (const age of ['18-29', '30-39', '40-49', '50+'])
-    for (const level of ['new', 'some', 'strong'])
-      for (const goal of Object.keys(P.GOALS))
-        for (const days of [3, 4, 5]) fn({ age, level, goal, days });
-};
+const START = '2026-12-14'; // a Monday
+const day = (n) => new Date(Date.parse(START + 'T12:00:00Z') + n * 86400000).toISOString().slice(0, 10);
+const log = (s, n, type, feel = 'right') => P.record(s, { date: day(n), type, feel, minutes: 10 });
 
-test('every setup builds a full 4-week plan', () => {
-  each((p) => {
-    for (let i = 0; i < P.totalDays(p); i++) {
-      for (const adjust of [-3, 0, 3]) {
-        const w = P.buildWorkout(p, i, adjust);
-        assert.ok(w.exercises.length >= 4);
-        assert.ok(w.exercises.every((e) => e.name && e.how && e.amount > 0));
-        assert.ok(w.week >= 1 && w.week <= 4);
-        assert.ok(P.estimateMinutes(w) >= 5 && P.estimateMinutes(w) <= 60);
-      }
+test('every phase and strength day builds from known exercises', () => {
+  for (let phase = 1; phase <= 3; phase++) {
+    for (let done = 0; done < 3; done++) {
+      const s = P.fresh(START);
+      s.phase = phase;
+      for (let i = 0; i < done; i++) log(s, i, 'strength');
+      const w = P.strength(s, day(done));
+      for (const e of [...w.first, ...w.main, ...w.last]) assert.ok(e.how && e.amount > 0, e.name);
+      for (const e of P.morning(s, day(done))) assert.ok(e.how && e.amount > 0, e.name);
     }
-  });
+  }
 });
 
-test('no jumping for beginners or over-50s', () => {
-  const jumps = Object.values(P.LADDERS).flat().filter((e) => e[3]).map((e) => e[0]);
-  each((p) => {
-    if (p.age !== '50+' && p.level !== 'new') return;
-    for (let i = 0; i < P.totalDays(p); i++)
-      for (const e of P.buildWorkout(p, i, 0).exercises) assert.ok(!jumps.includes(e.name), e.name);
-  });
+test('month 1 morning: nine 30-second flow moves, five push-ups of 5, a 30-second plank', () => {
+  const m = P.morning(P.fresh(START), START);
+  assert.deepStrictEqual(m.slice(0, 9).map((e) => e.amount), Array(9).fill(30));
+  assert.deepStrictEqual(m.slice(9, 14).map((e) => e.amount), Array(5).fill(5));
+  assert.strictEqual(m[14].amount, 30);
+  assert.strictEqual(P.morning(P.fresh(START), START, true).length, 6);
 });
 
-test('"too hard" lowers the amount, "too easy" raises it', () => {
-  const p = { age: '30-39', level: 'some', goal: 'strength', days: 3 };
-  const amount = (a) => P.buildWorkout(p, 0, a).exercises[0].amount;
-  assert.ok(amount(-2) < amount(0) && amount(0) < amount(2));
+test('no burpees, and month 1 has no jumping', () => {
+  assert.ok(!Object.keys(P.EXERCISES).some((n) => /burpee/i.test(n)));
+  assert.strictEqual(P.strength(P.fresh(START), START).first[0].name, 'Heel lifts');
 });
 
-test('week streak counts weeks in a row', () => {
-  assert.strictEqual(P.weekStreak([], '2026-12-11'), 0);
-  assert.strictEqual(P.weekStreak(['2026-12-08'], '2026-12-11'), 1);
-  assert.strictEqual(P.weekStreak(['2026-11-25', '2026-12-01'], '2026-12-11'), 2);
-  assert.strictEqual(P.weekStreak(['2026-11-17'], '2026-12-11'), 0);
+test('Mon, Wed, Fri are strength; other days are cardio', () => {
+  assert.deepStrictEqual([0, 1, 2, 3, 4, 5, 6].map((n) => P.todayType(day(n))),
+    ['strength', 'cardio', 'strength', 'cardio', 'strength', 'cardio', 'cardio']);
+});
+
+test('three easy sessions move you up once; hard eases off at once', () => {
+  const s = P.fresh(START);
+  log(s, 0, 'strength', 'easy');
+  log(s, 2, 'strength', 'easy');
+  assert.strictEqual(s.strength, 0);
+  log(s, 4, 'strength', 'easy');
+  assert.strictEqual(s.strength, 1);
+  log(s, 7, 'strength', 'easy');
+  assert.strictEqual(s.strength, 1);
+  log(s, 9, 'strength', 'hard');
+  assert.strictEqual(s.strength, 0);
+});
+
+test('after a week off, the next session is gentler', () => {
+  const s = P.fresh(START);
+  log(s, 0, 'strength');
+  assert.ok(P.strength(s, day(10)).main[0].amount < P.strength(s, day(2)).main[0].amount);
+});
+
+test('ready for the next phase only after showing up', () => {
+  const s = P.fresh(START);
+  assert.strictEqual(P.readiness(s, day(40)).ready, false);
+  for (let n = 0; n < 28; n++) {
+    log(s, n, 'morning');
+    if ([0, 2, 4].includes(n % 7)) log(s, n, 'strength');
+  }
+  assert.strictEqual(P.readiness(s, day(27)).ready, false); // one day early
+  s.phaseStarted = day(-1);
+  assert.strictEqual(P.readiness(s, day(27)).ready, true);
+});
+
+test('jumping unlocks with the phases', () => {
+  const s = P.fresh(START);
+  assert.strictEqual(P.canJumpUp(s, START), false);
+  s.phase = 2;
+  assert.strictEqual(P.canJumpUp(s, START), true);
+  s.jump = 2;
+  assert.strictEqual(P.canJumpUp(s, START), false);
+  s.phase = 3;
+  assert.strictEqual(P.canJumpUp(s, START), true);
+  s.jump = 3;
+  assert.strictEqual(P.canJumpUp(s, day(10)), false);
+  assert.strictEqual(P.canJumpUp(s, day(60)), true);
+});
+
+test('streak counts days in a row', () => {
+  const s = P.fresh(START);
+  assert.strictEqual(P.streak(s, START), 0);
+  log(s, 0, 'morning');
+  log(s, 1, 'morning');
+  assert.strictEqual(P.streak(s, day(2)), 2);
+  assert.strictEqual(P.streak(s, day(4)), 0);
 });

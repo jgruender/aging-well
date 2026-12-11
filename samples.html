@@ -1,0 +1,38 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="robots" content="noindex">
+  <title>All exercises</title>
+  <link rel="stylesheet" href="style.css">
+  <style>
+    .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+    .grid .card { padding: 8px; }
+    .grid .figure { flex: none; height: 170px; min-height: 0; }
+  </style>
+</head>
+<body>
+  <main id="app">
+    <a href="./">Back to the app</a>
+    <h1>All exercises</h1>
+    <p class="muted">Drag any figure sideways to look from another angle.</p>
+    <div class="grid" id="grid"></div>
+  </main>
+  <script src="figure.js"></script>
+  <script>
+    for (const name of Object.keys(Figure.MOVES)) {
+      const card = document.createElement('div');
+      const title = document.createElement('p');
+      const canvas = document.createElement('canvas');
+      card.className = 'card';
+      title.className = 'small';
+      title.textContent = name;
+      canvas.className = 'figure';
+      card.append(title, canvas);
+      document.getElementById('grid').append(card);
+      Figure.mount(canvas, name);
+    }
+  </script>
+</body>
+</html>

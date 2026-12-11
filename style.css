@@ -55,6 +55,15 @@ li { display: flex; justify-content: space-between; gap: 12px; }
 .bar i { display: block; height: 100%; background: var(--accent); }
 .big { font-size: 84px; font-weight: 800; text-align: center; font-variant-numeric: tabular-nums; margin: auto 0; }
 .big small { display: block; font-size: 18px; font-weight: 500; color: var(--muted); }
+.big.compact { font-size: 48px; line-height: 1; margin: 0; }
+.big.compact small { display: inline; margin-left: 8px; }
+.figure { display: block; width: 100%; flex: 1 1 0; min-height: 220px; touch-action: pan-y; cursor: grab; }
+.cue { text-align: center; font-weight: 600; color: var(--accent); }
 .bottom { margin-top: auto; display: flex; flex-direction: column; gap: 8px; }
 a { color: var(--accent); }
 textarea { width: 100%; min-height: 110px; background: var(--card); color: var(--text); border: 0; border-radius: 12px; padding: 12px; font: 13px ui-monospace, monospace; }
+.tick { color: var(--accent); font-weight: 600; }
+.card button:not(.primary):not(.link) { background: #2a343d; }
+.choices.column { grid-template-columns: 1fr; }
+label { display: flex; justify-content: space-between; align-items: center; gap: 12px; }
+input { width: 90px; background: var(--card); color: var(--text); border: 0; border-radius: 10px; padding: 12px; font: inherit; text-align: center; }

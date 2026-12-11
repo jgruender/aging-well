@@ -2,7 +2,7 @@
   'use strict';
   const KEY = 'calisthenics.v2';
   const TEST_KEY = 'calisthenics.test';
-  const VERSION = 7; // matches the number in sw.js
+  const VERSION = 8; // matches the number in sw.js
   const REST = 12; // seconds between strength exercises
   const app = document.getElementById('app');
 
@@ -234,7 +234,13 @@
     holdScreen();
     unlockSound();
 
-    const bar = () => el('div', { class: 'bar' }, el('i', { style: `width:${(i / steps.length) * 100}%` }));
+    // One segment per exercise card; the filled ones are done.
+    const bar = () => {
+      const total = steps.filter((s) => !s.pause).length;
+      const done = steps.slice(0, i).filter((s) => !s.pause).length;
+      return el('div', { class: 'bar', role: 'img', 'aria-label': `${done} of ${total} done` },
+        Array.from({ length: total }, (_, n) => el('i', { class: n < done ? 'done' : n === done ? 'next' : '' })));
+    };
     const quit = () => button('End early', () => {
       if (confirm('End this session without saving?')) home();
     }, 'link');
@@ -303,10 +309,9 @@
       show(
         bar(),
         e.note ? small(e.note) : null,
-        el('h1', null, e.name),
+        el('div', { class: 'title' }, el('h1', null, e.name), demo.link),
         e.side ? el('p', { class: 'side' }, e.sideLabel) : null,
         muted(e.how),
-        demo.link,
         demo.stage,
         cue,
         big,
@@ -327,6 +332,8 @@
     step();
   }
 
+  const VIDEO_ICON = '<svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" aria-hidden="true"><rect x="2" y="6" width="14" height="12" rx="3"/><path d="M16 10.5 22 7v10l-6-3.5z"/></svg>';
+
   // The mannequin, with a switch to your own video (flow moves) or a link to YouTube (the rest).
   function demonstration(name, cue, side) {
     const stage = el('div', { class: 'stage' });
@@ -338,12 +345,16 @@
     };
     if (!DemoVideo.CLIPS[name]) {
       const href = `https://www.youtube.com/results?search_query=${encodeURIComponent('how to do ' + name)}`;
-      return { stage, start: mannequin, link: el('a', { href, target: '_blank', rel: 'noopener', class: 'small' }, 'Watch a demo on YouTube') };
+      const link = el('a', { href, target: '_blank', rel: 'noopener', class: 'video-icon', 'aria-label': 'Watch a demo on YouTube' });
+      link.innerHTML = VIDEO_ICON;
+      return { stage, start: mannequin, link };
     }
-    const link = el('button', { class: 'swap' });
+    const link = el('button', { class: 'video-icon' });
+    link.innerHTML = VIDEO_ICON;
     const draw = () => {
       const video = showVideo && DemoVideo.has();
-      link.textContent = !DemoVideo.has() ? 'Add your video' : video ? 'Show the mannequin' : 'Watch the video';
+      link.setAttribute('aria-label', !DemoVideo.has() ? 'Add your video' : video ? 'Show the mannequin' : 'Watch the video');
+      link.setAttribute('aria-pressed', String(video));
       if (video) {
         stage.replaceChildren(DemoVideo.player(name));
         cue.hidden = true;
@@ -477,7 +488,7 @@
       el('h2', null, 'Your video'),
       el('div', { class: 'card' },
         small(DemoVideo.has()
-          ? 'Saved on this phone. Tap “Watch the video” during the morning flow.'
+          ? 'Saved on this phone. Tap the video icon during the morning flow.'
           : 'Add your demo video to watch it during the morning flow. It stays on this phone.'),
         button(DemoVideo.has() ? 'Replace video' : 'Add your video', () => DemoVideo.choose(progress)),
         DemoVideo.has() ? button('Remove video', () => DemoVideo.remove().then(progress), 'link') : null),

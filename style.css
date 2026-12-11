@@ -51,8 +51,10 @@ li { display: flex; justify-content: space-between; gap: 12px; }
 .dots i { height: 10px; border-radius: 5px; background: var(--card); }
 .dots i.done { background: var(--accent); }
 .dots i.next { outline: 2px solid var(--accent); }
-.bar { height: 6px; background: var(--card); border-radius: 3px; overflow: hidden; }
-.bar i { display: block; height: 100%; background: var(--accent); }
+.bar { display: flex; gap: 3px; height: 6px; }
+.bar i { flex: 1; background: #2a343d; border-radius: 3px; }
+.bar i.done { background: var(--accent); }
+.bar i.next { background: var(--muted); }
 .big { font-size: 84px; font-weight: 800; text-align: center; font-variant-numeric: tabular-nums; margin: auto 0; }
 .big small { display: block; font-size: 18px; font-weight: 500; color: var(--muted); }
 .big.compact { font-size: 48px; line-height: 1; margin: 0; }
@@ -69,7 +71,9 @@ label { display: flex; justify-content: space-between; align-items: center; gap:
 input { width: 90px; background: var(--card); color: var(--text); border: 0; border-radius: 10px; padding: 12px; font: inherit; text-align: center; }
 .stage { display: flex; flex-direction: column; flex: 1 1 0; min-height: 220px; }
 .clip { width: 100%; flex: 1 1 0; min-height: 0; object-fit: contain; border-radius: 14px; }
-button.swap { align-self: flex-start; background: none; padding: 0; color: var(--accent); font-size: 14px; font-weight: 500; text-decoration: underline; }
+.title { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.video-icon { flex: none; display: flex; align-items: center; justify-content: center; width: 44px; height: 44px; margin-right: -9px; padding: 0; background: none; border-radius: 12px; color: var(--accent); }
+button.video-icon[aria-pressed="true"] { background: var(--accent); color: #101418; }
 [hidden] { display: none !important; }
 .testing { border: 2px dashed var(--accent); font-size: 14px; }
 button.dim { background: var(--card); color: var(--muted); }
@@ -81,6 +85,6 @@ button.dim { background: var(--card); color: var(--muted); }
 .week i { display: block; height: 18px; font-style: normal; color: var(--accent); font-size: 13px; }
 .side { font-weight: 700; color: var(--accent); }
 .faces { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
-.faces button { padding: 7px 4px; font-size: 13px; font-weight: 500; display: flex; align-items: center; justify-content: center; gap: 6px; }
+.faces button { background: var(--bg); padding: 7px 4px; font-size: 13px; font-weight: 500; display: flex; align-items: center; justify-content: center; gap: 6px; }
 .faces span { font-size: 20px; }
 .faces button[aria-pressed="true"] { background: var(--accent); color: #101418; }

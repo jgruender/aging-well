@@ -49,13 +49,15 @@ test('meals: ratings, swaps and the most common label', () => {
 
 test('sleep: late bedtimes give a gentle earlier-bedtime suggestion', () => {
   const st = P.fresh('2026-12-01');
-  S.setSchedule(st, '22:30', '06:00');
-  for (const n of [1, 2, 3]) S.set(st, day(n), { bed: '23:30', wake: '06:30' });
+  S.startPlan(st, '2026-12-01'); // step 1: bed 02:45, wake 09:45, screens off 15 min before
+  for (const n of [1, 2, 3]) S.set(st, day(n), { bed: '03:45', wake: '10:45', screens: '03:40' });
   const s = W.summarize(st, TODAY);
   assert.strictEqual(s.sleep.bedDrift, 60);
   const a = W.advise(s);
   assert.ok(a.drifted[0].includes('60 min later'));
-  assert.ok(a.next.includes('11:15 PM'));
+  assert.ok(a.next.includes('2:45 AM'));
+  assert.deepStrictEqual(s.sleep.windDown, { minutes: 5, nights: 3 });
+  assert.ok(a.drifted.some((t) => t.includes('Screens went off about 5 min')));
 });
 
 test('drinks: only logged days count', () => {

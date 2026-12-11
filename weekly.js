@@ -51,6 +51,7 @@
     const sleep = {
       nights: nights.length,
       total: avg(nights.map((n) => Sleep.duration(n.bed, n.wake))),
+      windDown: Sleep.windDown(nights),
       bedDrift: plan && nights.length ? avg(nights.map((n) => Sleep.drift(plan.bed, n.bed))) : null,
       wakeDrift: plan && nights.length ? avg(nights.map((n) => Sleep.drift(plan.wake, n.wake))) : null,
       plan,
@@ -78,7 +79,15 @@
 
     if (sleep.nights >= 3 && sleep.bedDrift > 30) {
       drifted.push(`Bedtime ran ${Sleep.gap(sleep.bedDrift)} than planned, on average.`);
-      next = `Try going to bed 15 minutes earlier than this week, about ${Sleep.clock(clockOf(Sleep.minutes(sleep.plan.bed) + sleep.bedDrift - 15))}.`;
+      next = `Aim for your ${Sleep.clock(sleep.plan.bed)} bedtime once or twice this week. It averaged ${Sleep.gap(sleep.bedDrift)} than plan.`;
+    }
+    const wd = sleep.windDown;
+    if (wd && wd.nights >= 3 && sleep.plan) {
+      if (wd.minutes >= sleep.plan.screens * 0.8) well.push(`Screens went off about ${wd.minutes} min before bed.`);
+      else {
+        drifted.push(`Screens went off about ${wd.minutes} min before bed. The goal this step is ${sleep.plan.screens}.`);
+        next = next || `Try screens off at ${Sleep.clock(sleep.plan.screensAt)} tonight.`;
+      }
     }
     for (const kind of ['much', 'little']) {
       if (meals[kind] >= 2) {

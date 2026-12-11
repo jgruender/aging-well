@@ -31,9 +31,9 @@ test('typical nights use only logged mornings and need a schedule for drift', ()
   S.set(s, '2026-12-13', { bed: '23:00', wake: '06:00' });
   S.set(s, '2026-12-12', { bed: '23:30', wake: '07:00' });
   S.set(s, '2026-12-14', { bed: '01:00', wake: '09:00' }); // today is not counted
-  assert.deepStrictEqual(S.typical(s, '2026-12-14'), { nights: 2, total: 435, bedDrift: null, wakeDrift: null });
-  S.setSchedule(s, '22:30', '06:00');
-  assert.deepStrictEqual(S.typical(s, '2026-12-14'), { nights: 2, total: 435, bedDrift: 45, wakeDrift: 30 });
+  assert.deepStrictEqual(S.typical(s, '2026-12-14'), { nights: 2, total: 435, windDown: null, bedDrift: null, wakeDrift: null });
+  S.startPlan(s, '2026-12-01');
+  assert.deepStrictEqual(S.typical(s, '2026-12-14'), { nights: 2, total: 435, windDown: null, bedDrift: -210, wakeDrift: -195 });
   S.set(s, '2026-12-13', null);
   assert.strictEqual(S.typical(s, '2026-12-14').nights, 1);
 });
@@ -49,4 +49,43 @@ test('going to sleep then awake makes a night; a stale or missing bedtime does n
   S.start(s, '22:42', t0);
   assert.strictEqual(S.wake(s, '2026-12-16', '07:00', t0 + 20 * 3600000), null); // forgotten for 20 hours
   assert.strictEqual(S.get(s, '2026-12-16'), null);
+});
+
+test('the plan steps toward 1:30 to 9:00 and screens go off earlier', () => {
+  const last = S.PHASES[S.PHASES.length - 1];
+  assert.deepStrictEqual([last.bed, last.wake, last.screens], ['01:30', '09:00', 45]);
+  for (let i = 1; i < S.PHASES.length; i++) {
+    assert.ok(S.minutes(S.PHASES[i].wake) <= S.minutes(S.PHASES[i - 1].wake));
+    assert.ok(S.PHASES[i - 1].screens <= S.PHASES[i].screens);
+    assert.strictEqual(S.drift(S.PHASES[i].bed, S.PHASES[i - 1].bed) <= 15, true); // never a big jump
+  }
+  const s = {};
+  assert.strictEqual(S.schedule(s), null);
+  S.startPlan(s, '2026-12-14');
+  assert.deepStrictEqual(S.schedule(s), { phase: 1, name: 'Ease in', bed: '02:45', wake: '09:45', screens: 15, screensAt: '02:30' });
+});
+
+test('screens off, bed, then awake saves all three; screens alone is not a night', () => {
+  const s = {};
+  const t0 = Date.parse('2026-12-14T02:30:00');
+  S.screensOff(s, '02:30', t0);
+  assert.strictEqual(S.wake(s, '2026-12-14', '10:00', t0 + 3600000), null);
+  S.screensOff(s, '02:30', t0);
+  S.start(s, '02:48', t0 + 1080000);
+  assert.deepStrictEqual(S.wake(s, '2026-12-14', '09:50', t0 + 7 * 3600000), { bed: '02:48', wake: '09:50', screens: '02:30' });
+  assert.deepStrictEqual(S.windDown([{ bed: '02:48', wake: '09:50', screens: '02:30' }, { bed: '03:00', wake: '10:00' }]), { minutes: 18, nights: 1 });
+});
+
+test('moving up needs time, logged nights and being near the plan; you still decide', () => {
+  const s = {};
+  S.startPlan(s, '2026-12-01');
+  assert.strictEqual(S.readiness(s, '2026-12-10').ready, false);
+  for (let d = 1; d <= 28; d++) S.set(s, `2026-12-${String(d).padStart(2, '0')}`, { bed: '02:50', wake: '09:50' });
+  const r = S.readiness(s, '2026-12-29');
+  assert.strictEqual(r.ready, true);
+  S.set(s, '2026-12-28', { bed: '05:30', wake: '13:00' });
+  for (let d = 15; d <= 27; d++) S.set(s, `2026-12-${d}`, { bed: '05:00', wake: '12:00' });
+  assert.strictEqual(S.readiness(s, '2026-12-29').ready, false);
+  S.setPhase(s, 6, '2026-12-29');
+  assert.strictEqual(S.readiness(s, '2027-02-01'), null);
 });

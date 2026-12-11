@@ -119,3 +119,4 @@ main.has-tabs { padding-bottom: calc(env(safe-area-inset-bottom) + 86px); }
 ul.bullets li { display: block; }
 ul.bullets li::before { content: '•'; color: var(--accent); margin-right: 8px; }
 .card.highlight { border: 2px solid var(--accent); }
+ul.steps li.now { color: var(--accent); font-weight: 600; }

@@ -1,6 +1,6 @@
 // Offline support: try the network first (so updates arrive), fall back to the saved copy.
-const CACHE = 'calisthenics-v19';
-const FILES = ['./', 'index.html', 'style.css', 'plan.js', 'meals.js', 'hydration.js', 'sleep.js', 'weekly.js', 'figure.js', 'video.js', 'app.js', 'samples.html', 'manifest.webmanifest', 'icon.png'];
+const CACHE = 'calisthenics-v20';
+const FILES = ['./', 'index.html', 'style.css', 'plan.js', 'meals.js', 'schedule.js', 'hydration.js', 'sleep.js', 'weekly.js', 'figure.js', 'video.js', 'app.js', 'samples.html', 'manifest.webmanifest', 'icon.png'];
 
 self.addEventListener('install', (e) => {
   e.waitUntil(caches.open(CACHE).then((c) => c.addAll(FILES.map((f) => new Request(f, { cache: 'reload' })))).then(() => self.skipWaiting()));

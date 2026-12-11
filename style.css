@@ -130,3 +130,19 @@ button.back { align-self: flex-start; min-height: 44px; margin: -8px 0 -8px -6px
 .toast.above-tabs { bottom: calc(env(safe-area-inset-bottom) + 76px); }
 .toast button { background: none; color: var(--accent); padding: 10px 14px; }
 @media (prefers-reduced-motion: no-preference) { .toast { animation: rise .2s ease-out; } @keyframes rise { from { opacity: 0; transform: translate(-50%, 8px); } } }
+button.outline { background: none; border: 1.5px solid currentColor; color: var(--text); opacity: .9; }
+.card button.outline:not(.primary):not(.link) { background: none; }
+.hero { --tint: var(--accent); background: linear-gradient(160deg, color-mix(in srgb, var(--tint) 22%, var(--card)), var(--card) 70%); border: 1px solid color-mix(in srgb, var(--tint) 40%, transparent); gap: 8px; }
+.hero.eat { --tint: #f2b84e; } .hero.sleep { --tint: #9a8cf2; } .hero.done { --tint: #5db7f2; }
+.hero .eyebrow { color: var(--tint); font-size: 0.8rem; font-weight: 700; letter-spacing: .04em; text-transform: uppercase; }
+.hero-title { font-size: 1.6rem; color: var(--text); font-weight: 700; margin: 0; line-height: 1.15; }
+.hero button.primary { background: var(--tint); color: #101418; margin-top: 4px; }
+.day { gap: 14px; }
+.daily h3 { font-size: 0.8rem; text-transform: uppercase; letter-spacing: .05em; color: var(--tint, var(--accent)); margin-bottom: 2px; }
+.daily.move { --tint: var(--accent); } .daily.eat { --tint: #f2b84e; } .daily.water { --tint: #5db7f2; } .daily.sleep { --tint: #9a8cf2; }
+.line { display: flex; justify-content: space-between; align-items: center; gap: 12px; width: 100%; min-height: 36px; padding: 4px 0; background: none; border-radius: 0; text-align: left; font-weight: 500; }
+button.line, .card button.line:not(.primary):not(.link) { background: none; min-height: 40px; }
+.card button.drinkbtn:not(.x) { background: color-mix(in srgb, #5db7f2 22%, var(--card)); color: var(--text); white-space: pre; }
+.scrim { position: fixed; inset: 0; background: rgba(0,0,0,.55); z-index: 20; }
+.sheet { position: fixed; left: 50%; bottom: 0; transform: translateX(-50%); width: 100%; max-width: 480px; max-height: 88dvh; overflow: auto; background: var(--card); border-radius: 20px 20px 0 0; padding: 20px 20px calc(env(safe-area-inset-bottom) + 20px); z-index: 21; display: flex; flex-direction: column; gap: 10px; }
+.sheet .card { background: none; padding: 0; }

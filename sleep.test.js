@@ -22,9 +22,9 @@ test('words and clock formats', () => {
   assert.strictEqual(S.gap(40), '40 min later');
   assert.strictEqual(S.gap(-30), '30 min earlier');
   assert.strictEqual(S.gap(5), 'on time');
-  assert.strictEqual(S.clock('23:10'), '11:10 PM');
-  assert.strictEqual(S.clock('00:05'), '12:05 AM');
-  assert.strictEqual(S.clock('12:00'), '12:00 PM');
+  assert.strictEqual(S.clock('23:10'), '11:10pm');
+  assert.strictEqual(S.clock('00:05'), '12:05am');
+  assert.strictEqual(S.clock('12:00'), '12:00pm');
 });
 
 test('the plan starts near 3:00 to 10:00 and ends on each night\'s own goal with wake at 9:00', () => {

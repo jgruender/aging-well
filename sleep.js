@@ -144,7 +144,7 @@
 
   const length = (min) => `${Math.floor(min / 60)}h ${String(min % 60).padStart(2, '0')}m`;
   const gap = (min) => (Math.abs(min) <= 10 ? 'on time' : `${Math.abs(min)} min ${min > 0 ? 'later' : 'earlier'}`);
-  const clock = (t) => { const m = minutes(t); const h = Math.floor(m / 60); return `${h % 12 || 12}:${String(m % 60).padStart(2, '0')} ${h < 12 ? 'AM' : 'PM'}`; };
+  const clock = (t) => { const m = minutes(t); const h = Math.floor(m / 60); return `${h % 12 || 12}:${String(m % 60).padStart(2, '0')}${h < 12 ? 'am' : 'pm'}`; };
 
   const api = { STEPS, GOALS, GATE, weekday, before, forWake, week, minutes, shift, duration, drift, get, schedule, startPlan, setPhase, readiness, set, start, screensOff, pending, cancel, wake, windDown, typical, length, gap, clock };
   if (typeof module !== 'undefined') module.exports = api;

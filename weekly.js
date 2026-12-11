@@ -80,13 +80,13 @@
 
     if (sleep.nights >= 3 && sleep.bedDrift > 30) {
       drifted.push(`Bedtime ran ${Sleep.gap(sleep.bedDrift)} than planned, on average.`);
-      next = `Try for ${Sleep.clock(sleep.plan.bed)} tonight and see how it feels. This week ran ${Sleep.gap(sleep.bedDrift)} than plan.`;
+      next = `Try ${Sleep.clock(sleep.plan.bed)} tonight. This week ran ${Sleep.gap(sleep.bedDrift)}.`;
     }
     const wd = sleep.windDown;
     if (wd && wd.nights >= 3 && sleep.plan) {
-      if (wd.minutes >= sleep.plan.screens * 0.8) well.push(`Screens went off about ${wd.minutes} min before bed.`);
+      if (wd.minutes >= sleep.plan.screens * 0.8) well.push(`Screens off ~${wd.minutes} min before bed.`);
       else {
-        drifted.push(`Screens went off about ${wd.minutes} min before bed. The goal this step is ${sleep.plan.screens}.`);
+        drifted.push(`Screens off ~${wd.minutes} min before bed. Goal: ${sleep.plan.screens}.`);
         next = next || `Try screens off at ${Sleep.clock(sleep.plan.screensAt)} tonight.`;
       }
     }
@@ -94,18 +94,18 @@
       if (meals[kind] >= 2) {
         const [label] = top(meals.byLabel[kind]);
         drifted.push(`“${kind === 'much' ? 'Too much' : 'Too little'}” came up ${meals[kind]} times, most at ${label.toLowerCase()}.`);
-        next = next || `Take the “${kind === 'much' ? 'too much' : 'too little'}” notes to your nutritionist, starting with ${label.toLowerCase()}.`;
+        next = next || `Tell your nutritionist about “${kind === 'much' ? 'too much' : 'too little'}”, starting with ${label.toLowerCase()}.`;
       }
     }
     if (meals.skipped >= 3) drifted.push(`${meals.skipped} meals were skipped.`);
     if (!s.empty && m.strengthPlanned && m.strengthDone < m.strengthPlanned) {
       drifted.push(`${m.strengthDone} of ${m.strengthPlanned} strength sessions done.`);
-      next = next || 'Fit in one more short session. Even the push-ups on their own count.';
+      next = next || 'Add one short session. Push-ups alone count.';
     }
     if (!s.empty && m.morningDays < 4) drifted.push(`The morning routine happened on ${m.morningDays} of 7 days.`);
     if (!s.empty && drinks.days < 3) drifted.push(`Drinks were tracked on ${drinks.days} of 7 days.`);
 
-    if (!next && !s.empty) next = 'Nothing needs fixing. Pick the one area that felt hardest and nudge it a little.';
+    if (!next && !s.empty) next = 'Nothing needs fixing. Nudge the hardest area.';
     return { well: well.slice(0, 2), drifted: drifted.slice(0, 2), next };
   }
 

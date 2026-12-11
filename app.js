@@ -2,7 +2,7 @@
   'use strict';
   const KEY = 'calisthenics.v3'; // a new name starts everyone from zero
   const TEST_KEY = 'calisthenics.test.v3';
-  const VERSION = 19; // matches the number in sw.js
+  const VERSION = 20; // matches the number in sw.js
   const REST = 12; // seconds between strength exercises
   const app = document.getElementById('app');
 
@@ -85,8 +85,10 @@
   const small = (text) => el('p', { class: 'muted small' }, text);
   const bottom = (...kids) => el('div', { class: 'bottom' }, ...kids);
 
+  function closeSheet() { document.querySelectorAll('.scrim, .sheet').forEach((n) => n.remove()); }
   function show(...kids) {
     clearInterval(ticker);
+    closeSheet();
     app.classList.remove('has-tabs');
     app.replaceChildren(...kids.flat(Infinity).filter(Boolean));
     window.scrollTo(0, 0);
@@ -157,15 +159,15 @@
   function welcome() {
     show(
       el('h1', null, 'Aging Well'),
-      muted('Small steps across movement, food, water and sleep. Movement starts with a 6-month path to strength, control and ease.'),
+      muted('Small steps for movement, food, water and sleep.'),
       el('div', { class: 'card' },
         el('p', null, 'Every morning: a gentle flow and your push-ups.'),
         el('p', null, 'Sun, Wed, Fri: strength.'),
         el('p', null, 'Mon, Tue, Thu, Sat: walk or dance.')),
       el('div', { class: 'card' },
         el('p', null, el('b', null, 'Before you start')),
-        small('Check with your doctor, especially if you take any medication. Stop if you get chest pain, feel faint, are unusually breathless or have unexplained muscle pain.'),
-        small('Check your pull-up bar is rated for your weight.')),
+        small('Check with your doctor first. Stop if you have chest pain, feel faint, or get unusual breathlessness or pain.'),
+        small('Check your pull-up bar’s weight rating.')),
       bottom(
         button('Start my plan', () => { state = Plan.fresh(today()); save(); home(); }, 'primary'),
         button('Restore a backup', backup, 'link')),
@@ -179,32 +181,124 @@
     return h < 18 ? 'Good afternoon' : 'Good evening';
   }
 
+  const at12 = (m) => Sleep.clock(Schedule.toTime(m));
+  const nowAt = () => { const d = new Date(); return Schedule.nowAxis(d.getHours(), d.getMinutes()); };
+
+  // Everything planned for today, with a time and whether it is done. Sleep items sit on the evening line.
+  function dayItems() {
+    const date = today();
+    const type = Plan.todayType(date);
+    const times = Schedule.times(state);
+    const eve = new Date().getHours() < 5 ? dateBack(1) : date;
+    const plan = Sleep.schedule(state, eve);
+    const wakeToday = Sleep.forWake(state, date);
+    const pending = Sleep.pending(state, Date.now());
+    const items = [];
+    items.push({ id: 'morning', area: 'move', label: 'Morning routine', at: wakeToday ? Schedule.toMin(wakeToday.wake) : 540, done: doneToday('morning'), grace: 300 });
+    items.push({ id: 'workout', area: 'move', label: type === 'strength' ? `Strength ${'ABC'[Plan.strengthDay(state)]}` : 'Walk or dance',
+      at: Schedule.toMin(times.workout), done: doneToday(type), type, grace: 180 });
+    if (state.meals) {
+      Meals.slots(state.meals, date).forEach((slot, i) => {
+        items.push({ id: 'meal', i, area: 'eat', label: slot.label, text: slot.text, at: Schedule.mealAt(state, slot.label, Meals.weekday(date)),
+          done: !!Meals.entry(state.meals, date, i), grace: 120 });
+      });
+    }
+    if (plan) {
+      items.push({ id: 'screens', area: 'sleep', label: 'Screens off', at: Schedule.evening(Schedule.toMin(plan.screensAt)), done: !!(pending && (pending.screens || pending.bed)), grace: 120, plan });
+      items.push({ id: 'bed', area: 'sleep', label: 'Bed', at: Schedule.evening(Schedule.toMin(plan.bed)), done: !!(pending && pending.bed), grace: 300, plan });
+    }
+    return { items, plan, pending, type };
+  }
+
+  function mealSheet(i) {
+    closeSheet();
+    const slot = Meals.slots(state.meals, today())[i];
+    document.body.append(
+      el('div', { class: 'scrim', onclick: closeSheet }),
+      el('div', { class: 'sheet', role: 'dialog', 'aria-label': slot.label }, mealCard(slot, i, closeSheet)));
+  }
+
+  function upNextCard(day) {
+    const { items, plan, pending } = day;
+    const actions = sleepActions();
+    const card = (area, eyebrow, title, detail, ...kids) => el('div', { class: `card hero ${area}` },
+      el('p', { class: 'eyebrow' }, eyebrow),
+      el('h2', { class: 'hero-title' }, title),
+      detail ? el('p', { class: 'muted' }, detail) : null,
+      ...kids);
+    if (pending && pending.bed) {
+      return card('sleep', 'Asleep', `Since ${Sleep.clock(pending.bed)}`, null, button('I’m awake', actions.awake, 'primary'));
+    }
+    const next = Schedule.upNext(items.filter((i) => i.at !== null), nowAt());
+    if (!next) {
+      return card('done', 'All set', 'Nothing due now', plan ? `Bed ${Sleep.clock(plan.bed)} · Wake ${Sleep.clock(plan.wake)}` : null);
+    }
+    const when = at12(next.at);
+    if (next.id === 'morning') {
+      return card('move', `Up next · ${when}`, 'Morning routine', `Flow, push-ups, plank · ~${minutes(Plan.morning(state, today()))} min`,
+        button('Start', () => startMorning(false), 'primary'),
+        button('Just the push-ups', () => startMorning(true), 'outline'));
+    }
+    if (next.id === 'workout') {
+      if (next.type === 'strength') {
+        return card('move', `Up next · ${when}`, next.label, `~${strengthMinutes(Plan.strength(state, today()))} min`,
+          button('Start strength', startStrength, 'primary'),
+          button('Walk or dance instead', cardio, 'outline'));
+      }
+      const mins = Plan.PHASES[state.phase - 1].cardio;
+      return card('move', `Up next · ${when}`, 'Walk or dance', mins ? `~${mins} min · a dog walk counts` : 'Any amount counts',
+        button('Log it', cardio, 'primary'),
+        button('Strength instead', strengthPreview, 'outline'));
+    }
+    if (next.id === 'meal') {
+      return card('eat', `Up next · ${when}`, next.label, next.text || null, button(`Log ${next.label.toLowerCase()}`, () => mealSheet(next.i), 'primary'));
+    }
+    if (next.id === 'screens') {
+      return card('sleep', `Up next · ${when}`, 'Screens off', `Bed ${Sleep.clock(next.plan.bed)}`, button('Screens off now', actions.screensOff, 'primary'));
+    }
+    return card('sleep', `Up next · ${when}`, 'Going to sleep', `Wake ${Sleep.clock(next.plan.wake)}`, button('Going to sleep', actions.goingToSleep, 'primary'));
+  }
+
+  function dayCard(day) {
+    const { items, plan } = day;
+    const line = (it, go) => {
+      const text = it.at === null ? '' : at12(it.at);
+      const body = [el('span', null, it.label), el('span', { class: it.done ? 'tick' : 'muted' }, it.done ? '✓' : text)];
+      return go ? el('button', { class: 'line', onclick: go }, ...body) : el('div', { class: 'line' }, ...body);
+    };
+    const row = (area, title, ...kids) => el('div', { class: `daily ${area}` }, el('h3', null, title), ...kids);
+    const of = (id) => items.filter((i) => i.id === id);
+    const water = Hydration.get(state, today());
+    const drink = (kind, label) => button(`${label}  ${water[kind]}  +`, () => logged(`${label}: ${water[kind] + 1}`, () => Hydration.add(state, today(), kind, 1)), 'drinkbtn');
+    return el('div', { class: 'card day' },
+      row('move', 'Move',
+        line(of('morning')[0], () => startMorning(false)),
+        line(of('workout')[0], of('workout')[0].type === 'strength' ? startStrength : cardio)),
+      state.meals ? row('eat', 'Eat', of('meal').map((m) => line(m, () => mealSheet(m.i)))) : null,
+      row('water', 'Drink', el('div', { class: 'drinks' }, drink('water', 'Water'), drink('tea', 'Tea'))),
+      row('sleep', 'Sleep', plan
+        ? [line({ label: 'Screens off', at: of('screens')[0].at, done: of('screens')[0].done }),
+          line({ label: 'Bed', at: of('bed')[0].at, done: of('bed')[0].done }),
+          line({ label: 'Up', at: Schedule.toMin(plan.wake), done: false })]
+        : button('Start sleep plan', () => sleepPlan(), 'outline')));
+  }
+
   function home() {
     releaseScreen();
     if (!state) return welcome();
     const phase = Plan.PHASES[state.phase - 1];
-    const type = Plan.todayType(today());
     const morningDone = doneToday('morning');
     const ready = Plan.readiness(state, today());
+    const day = dayItems();
 
     shell('today',
       test ? testPanel() : null,
-      small(`${new Date(today() + 'T12:00:00').toLocaleDateString(undefined, { weekday: 'long', month: 'short', day: 'numeric' })} · ${phase.months}: ${phase.name}`),
+      small(`${new Date(today() + 'T12:00:00').toLocaleDateString(undefined, { weekday: 'long', month: 'short', day: 'numeric' })} · ${phase.name}`),
       titleRow(greeting(morningDone)),
-      Plan.comingBack(state, today()) ? muted('Welcome back. We’ll ease in today.') : null,
-      weekStrip(),
-      el('div', { class: 'card' },
-        el('p', null, el('b', null, 'Morning routine'), morningDone ? el('span', { class: 'tick' }, ' ✓ done') : null),
-        small(`Flow, push-ups and plank · about ${minutes(Plan.morning(state, today()))} min`),
-        button(morningDone ? 'Do it again' : 'Start', () => startMorning(false), morningDone ? '' : 'primary'),
-        button('Short on time? Just push-ups', () => startMorning(true), 'link')),
-      type === 'strength' ? strengthCard() : cardioCard(),
-      button(type === 'strength' ? 'Walk or dance instead' : 'Do a strength session instead',
-        type === 'strength' ? cardio : strengthPreview, 'dim'),
-      mealsCard(),
-      drinksCard(),
-      sleepCard(),
-      ready && ready.ready ? button('You’re ready for the next phase', progress, 'primary') : null,
+      Plan.comingBack(state, today()) ? muted('Welcome back. Easing in today.') : null,
+      upNextCard(day),
+      dayCard(day),
+      ready && ready.ready ? button('Ready for the next phase', progress, 'primary') : null,
     );
   }
 
@@ -216,6 +310,7 @@
       test ? testPanel() : null,
       titleRow('Movement'),
       weekStrip(),
+      Plan.todayType(today()) === 'strength' ? strengthCard() : cardioCard(),
       el('div', { class: 'stats' },
         stat(new Set(state.log.filter((l) => !l.test && Plan.daysBetween(l.date, today()) >= 0 && Plan.daysBetween(l.date, today()) < 7).map((l) => l.date)).size, 'active days this week'),
         stat(state.log.filter((l) => l.type === 'strength').length, 'strength'),
@@ -253,7 +348,7 @@
     }
     return el('div', { class: 'card' },
       el('p', null, el('b', null, `Strength ${letter}`)),
-      small(`2 easy rounds · about ${strengthMinutes(w)} min`),
+      small(`2 easy rounds · ~${strengthMinutes(w)} min`),
       el('ul', null, w.main.map((e) => el('li', null, el('span', null, e.name), el('span', { class: 'muted' }, amountText(e))))),
       button('Start strength', startStrength));
   }
@@ -262,8 +357,8 @@
     return el('div', { class: 'card' },
       el('p', null, el('b', null, 'Walk or dance'), doneToday('cardio') ? el('span', { class: 'tick' }, ' ✓ done') : null),
       small(Plan.PHASES[state.phase - 1].cardio
-        ? `About ${Plan.PHASES[state.phase - 1].cardio} min. A dog walk counts.`
-        : 'Any amount counts, a dog walk too. Just note what you did.'),
+        ? `~${Plan.PHASES[state.phase - 1].cardio} min. Dog walks count.`
+        : 'Any amount counts.'),
       doneToday('cardio') ? null : button('Log it', cardio));
   }
 
@@ -461,8 +556,8 @@
       el('h1', null, 'Done'),
       muted(`${title}, ${mins} min. How did it feel?`),
       small(type === 'strength'
-        ? (rated.length ? 'Your faces set next time’s reps.' : 'Next time, tap a face on each exercise and I’ll set your reps from it.')
-        : 'Three “easy” in a row and I’ll move you up. “Hard” and I’ll ease off.'),
+        ? (rated.length ? 'Faces set next time’s reps.' : 'Tap a face on each exercise to set next reps.')
+        : 'Three “easy” in a row moves you up. “Hard” eases off.'),
       bottom(
         button('Easy', () => done('easy')),
         button('Just right', () => done('right'), 'primary'),
@@ -489,7 +584,7 @@
       show(
         backBar(home),
         el('h1', null, 'Walk or dance'),
-        muted(goal ? `About ${goal} minutes at a pace where you can still talk.` : 'No target this month. Fill in either one, or both.'),
+        muted(goal ? `~${goal} min, at a talking pace.` : 'No target this month.'),
         choices,
         mins.row,
         miles.row,
@@ -602,7 +697,7 @@
   function settings() {
     const has = DemoVideo.has();
     const toggle = el('span', { class: test ? 'switch on' : 'switch', 'aria-hidden': 'true' });
-    const testRow = setting('flask', 'Test mode', 'Try any day. Nothing is saved.', test ? endTest : startTest, toggle);
+    const testRow = setting('flask', 'Test mode', 'Try any day. Not saved.', test ? endTest : startTest, toggle);
     testRow.setAttribute('role', 'switch');
     testRow.setAttribute('aria-checked', String(!!test));
 
@@ -613,7 +708,7 @@
       el('h2', null, 'Your video'),
       el('div', { class: 'group' },
         setting('video', has ? 'Replace video' : 'Add your video',
-          has ? 'Saved on this phone' : 'For the morning flow. Stays on this phone.',
+          has ? 'Saved on this phone' : 'For the morning flow',
           () => DemoVideo.choose(settings)),
         has ? setting('trash', 'Remove video', null, () => {
           if (confirm('Remove your video from this app?')) DemoVideo.remove().then(settings);
@@ -624,9 +719,13 @@
         setting('person', 'See every exercise', null, () => { location.href = 'samples.html'; }),
         testRow),
 
+      el('h2', null, 'Daily schedule'),
+      el('div', { class: 'group' },
+        setting('sun', 'Meal and workout times', null, scheduleScreen)),
+
       el('h2', null, 'Meals'),
       el('div', { class: 'group' },
-        setting('meal', 'Meal plan', state && state.meals ? 'Saved on this phone' : 'Paste a plan. It stays on this phone.', () => mealPlan(settings))),
+        setting('meal', 'Meal plan', state && state.meals ? 'Saved on this phone' : 'Paste a plan', () => mealPlan(settings))),
 
       el('h2', null, 'Sleep'),
       el('div', { class: 'group' },
@@ -641,6 +740,19 @@
     );
   }
 
+  function scheduleScreen() {
+    const t = Schedule.times(state);
+    const fields = [['breakfast', 'Breakfast'], ['lunch', 'Lunch'], ['dinnerFamily', 'Dinner Mon, Tue'], ['dinner', 'Dinner other days'], ['snack', 'Snack'], ['workout', 'Workout']]
+      .map(([key, label]) => [key, timeField(label, t[key])]);
+    show(
+      backBar(settings),
+      el('h1', null, 'Daily schedule'),
+      el('div', { class: 'card' }, fields.map(([, f]) => f.row)),
+      bottom(
+        button('Save', () => { state.schedule = Object.fromEntries(fields.map(([key, f]) => [key, f.input.value || Schedule.DEFAULTS[key]])); save(); settings(); }, 'primary'),
+        button('Reset times', () => { delete state.schedule; save(); scheduleScreen(); }, 'link')));
+  }
+
   function checkinCard() {
     const first = state.checkins[0];
     const last = state.checkins[state.checkins.length - 1];
@@ -651,7 +763,7 @@
         ? el('ul', null, Plan.CHECKS.map(([key, label]) => el('li', null,
           el('span', null, label),
           el('span', { class: 'muted' }, state.checkins.length > 1 ? `${value(first, key)} → ${value(last, key)}` : String(value(last, key))))))
-        : small('A 5-minute check-in sets your starting point, so you can see how far you’ve come.'),
+        : small('A 5-minute check-in sets your starting point.'),
       button(last ? 'New check-in' : 'Do my first check-in', checkin, due ? 'primary' : ''),
       due && last ? small('It’s been 4 weeks.') : null);
   }
@@ -663,7 +775,7 @@
     });
     show(
       el('h1', null, 'Check-in'),
-      muted('Stop each one while it still feels controlled. Breathe throughout, rest between them, and leave blank any you’d rather skip.'),
+      muted('Stop while it still feels controlled. Leave blank any you’d skip.'),
       inputs.map((x) => x.row),
       bottom(
         button('Save', () => {
@@ -728,24 +840,31 @@
   }
 
   // ---------- sleep ----------
-  const planLine = (p) => `Tonight ${Sleep.clock(p.bed)} to ${Sleep.clock(p.wake)} · ${Sleep.length(Sleep.duration(p.bed, p.wake))} · screens off ${Sleep.clock(p.screensAt)}`;
+  const planLine = (p) => `Bedtime ${Sleep.clock(p.bed)} · Wake ${Sleep.clock(p.wake)} · Screens off ${Sleep.clock(p.screensAt)}`;
+
+  function sleepActions() {
+    return {
+      screensOff: () => logged(`Screens off at ${Sleep.clock(nowTime())}`, () => Sleep.screensOff(state, nowTime(), Date.now())),
+      goingToSleep: () => logged(`Going to sleep at ${Sleep.clock(nowTime())}`, () => Sleep.start(state, nowTime(), Date.now())),
+      awake: () => {
+        const pending = Sleep.pending(state, Date.now());
+        if (!pending || !pending.bed) return sleepLog(nowTime(), 'No bedtime saved. Set it below.');
+        logged('Night saved', () => Sleep.wake(state, today(), nowTime(), Date.now()));
+      },
+    };
+  }
 
   function sleepCard() {
     const plan = Sleep.schedule(state, nightOf()); // tonight's targets
     if (!plan) {
       return el('div', { class: 'card' },
         el('p', null, el('b', null, 'Sleep')),
-        small('A gentle plan toward your own bedtime each night, a 9:00 wake, and screens off before bed.'),
+        small('A gentle plan for bedtime, wake time and screens off.'),
         button('See the sleep plan', () => sleepPlan(), 'primary'));
     }
     const p = Sleep.pending(state, Date.now());
     const last = Sleep.get(state, today());
-    const screensOff = () => logged(`Screens off at ${Sleep.clock(nowTime())}`, () => Sleep.screensOff(state, nowTime(), Date.now()));
-    const goingToSleep = () => logged(`Going to sleep at ${Sleep.clock(nowTime())}`, () => Sleep.start(state, nowTime(), Date.now()));
-    const awake = () => {
-      if (!Sleep.pending(state, Date.now()) || !Sleep.pending(state, Date.now()).bed) return sleepLog(nowTime(), 'No bedtime was saved. Set when you went to bed.');
-      logged('Good morning. Night saved', () => Sleep.wake(state, today(), nowTime(), Date.now()));
-    };
+    const { screensOff, goingToSleep, awake } = sleepActions();
     const cancel = button('Cancel', () => logged('Cancelled', () => Sleep.cancel(state)), 'link');
 
     if (p && p.bed) {
@@ -759,7 +878,7 @@
       return el('div', { class: 'card' },
         el('p', null, el('b', null, 'Winding down')),
         el('p', { class: 'sleep-total' }, `Screens off at ${Sleep.clock(p.screens)}`),
-        small(`Bedtime plan: ${Sleep.clock(plan.bed)}`),
+        small(`Bed ${Sleep.clock(plan.bed)}`),
         button('Going to sleep', goingToSleep, 'primary'),
         cancel);
     }
@@ -771,7 +890,7 @@
         el('p', { class: 'sleep-total' }, Sleep.length(Sleep.duration(last.bed, last.wake))),
         small(`Bed ${Sleep.clock(last.bed)} (${Sleep.gap(Sleep.drift(was.bed, last.bed))}) · Up ${Sleep.clock(last.wake)} (${Sleep.gap(Sleep.drift(was.wake, last.wake))})`),
         last.screens ? small(`Screens off ${Sleep.duration(last.screens, last.bed)} min before bed`) : null,
-        typical ? small(`A typical night lately: ${Sleep.length(typical.total)}`) : null,
+        typical ? small(`Typical night: ${Sleep.length(typical.total)}`) : null,
         el('div', { class: 'choices' }, button('Screens off', screensOff), button('Going to sleep', goingToSleep)),
         button('Change', () => sleepLog(), 'link'));
     }
@@ -801,14 +920,14 @@
     show(
       backBar(goBack),
       el('h1', null, 'Sleep plan'),
-      muted('Wake at 9:00 every day, and go to bed at your own time each night. Twelve small steps of about two weeks, 15 minutes at a time. Waking earlier comes first. Screens go off 45 minutes before bed by the end.'),
+      muted('Wake 9:00 daily, bed at your own time. 12 steps of ~2 weeks, 15 min each. Wake time moves first.'),
       plan ? [
         el('div', { class: 'card' },
           el('p', null, el('b', null, `Step ${plan.phase} of ${Sleep.STEPS}: ${plan.name}`)),
           bar,
-          el('p', null, `Wake ${Sleep.clock(plan.wake)} every day`),
+          el('p', null, `Wake ${Sleep.clock(plan.wake)} daily`),
           small(`Screens off ${plan.screens} min before bed`)),
-        el('h2', null, 'Bedtime by night: this step, then your goal'),
+        el('h2', null, 'Bedtime: now → goal'),
         el('div', { class: 'card' }, el('ul', null, days.map((d) => el('li', null,
           el('span', null, d.day),
           el('span', { class: d.now === d.goal ? 'tick' : 'muted' }, `${Sleep.clock(d.now)} → ${Sleep.clock(d.goal)}`))))),
@@ -820,10 +939,10 @@
           ready.ready ? button('Move me up', change(plan.phase + 1), 'primary') : null),
         ready.ready ? null : button('Move up anyway', change(plan.phase + 1), 'dim'),
       ] : null,
-      plan && !ready ? small('You are on the final step. Keep your rhythm.') : null,
+      plan && !ready ? small('Final step. Keep your rhythm.') : null,
       plan && plan.phase > 1 ? button('Go back a step', change(plan.phase - 1), 'link') : null,
       !plan ? [
-        el('div', { class: 'card' }, small('Your goals: Mon, Tue and Sun at 12:00 AM. Wed to Fri at 1:30 AM. Sat at 12:30 AM. A night counts for the evening it starts on.')),
+        el('div', { class: 'card' }, small('Goals: Sun–Tue 12:00am, Wed–Fri 1:30am, Sat 12:30am.')),
         button('Start my sleep plan', () => { Sleep.startPlan(state, today()); save(); goBack(); }, 'primary'),
       ] : null);
   }
@@ -844,7 +963,7 @@
     show(
       backBar(goBack),
       el('h1', null, 'Last night'),
-      muted(note || `${planLine(plan).replace('Tonight', 'Plan')}. Set the times that actually happened.`),
+      muted(note || 'Set the times that happened.'),
       el('div', { class: 'card' }, bed.row, wake.row, screens.row, total),
       button('Save', () => {
         if (!bed.input.value || !wake.input.value || bed.input.value === wake.input.value) return alert('Pick two different times.');
@@ -871,7 +990,7 @@
     return el('div', { class: 'card' },
       el('p', null, el('b', null, 'Drinks today')),
       el('div', { class: 'drinks' }, drink('water', 'Water'), drink('tea', 'Tea')),
-      typical ? small(`A typical day lately: ${typical.water} water · ${typical.tea} tea`) : small('Tap + each time you finish a glass or cup.'));
+      typical ? small(`Typical day: ${typical.water} water · ${typical.tea} tea`) : small('Tap + per glass or cup.'));
   }
 
   // ---------- meals ----------
@@ -889,11 +1008,13 @@
   const nowTime = () => new Date().toTimeString().slice(0, 5);
 
   function mealCards() {
-    const date = today();
-    const list = Meals.slots(state.meals, date);
-    const log = (i, value) => logged(value ? `${list[i].label} logged` : 'Meal cleared', () => Meals.set(state.meals, date, i, value));
+    return Meals.slots(state.meals, today()).map((slot, i) => mealCard(slot, i));
+  }
 
-    const card = (slot, i) => {
+  function mealCard(slot, i, after) {
+    const date = today();
+    const log = (n, value) => { if (after) after(); logged(value ? `${slot.label} logged` : 'Cleared', () => Meals.set(state.meals, date, n, value)); };
+    {
       const done = Meals.entry(state.meals, date, i);
       if (done) {
         const time = el('input', { type: 'time', value: done.time || '', 'aria-label': 'Time eaten' });
@@ -929,9 +1050,7 @@
         el('label', null, el('span', { class: 'muted small' }, 'Time'), time),
         el('div', { class: 'choices' }, Object.entries(Meals.AMOUNTS).map(([k, label]) => button(label, () => choose(k)))),
         button('Skipped', () => log(i, { status: 'skipped', what: ate() }), 'link'));
-    };
-
-    return list.map(card);
+    }
   }
 
   function eatTab() {
@@ -943,9 +1062,9 @@
       el('h2', null, 'Meals today'),
       !state.meals ? el('div', { class: 'card' },
         el('p', null, 'No meal plan yet.'),
-        small('Paste the plan from your nutritionist. It stays on this phone.'),
+        small('Paste your plan. It stays on this phone.'),
         button('Add a meal plan', () => mealPlan(eatTab), 'primary'))
-        : planned.length ? [muted('Tap how much it was once you have eaten. Change the time if it wasn’t just now.'), mealCards()]
+        : planned.length ? [muted('Tap how much it was. Edit the time if needed.'), mealCards()]
           : el('div', { class: 'card' }, small('Nothing is planned for today.')),
       el('h2', null, 'Drinks'),
       drinksCard(),
@@ -969,7 +1088,7 @@
             el('span', null, dayName(d)),
             el('span', { class: 'muted' }, `${Sleep.length(Sleep.duration(e.bed, e.wake))}${plan ? ' · bed ' + Sleep.gap(Sleep.drift(Sleep.forWake(state, d).bed, e.bed)) : ''}`))))
           : small('Your nights will show here.'),
-        typical ? small(`A typical night lately: ${Sleep.length(typical.total)}${typical.bedDrift !== null ? ` · bedtime ${Sleep.gap(typical.bedDrift)}` : ''}`) : null),
+        typical ? small(`Typical night: ${Sleep.length(typical.total)}${typical.bedDrift !== null ? ` · bedtime ${Sleep.gap(typical.bedDrift)}` : ''}`) : null),
       button('Sleep plan', () => sleepPlan(), 'dim'));
   }
 
@@ -999,7 +1118,7 @@
       test ? testPanel() : null,
       titleRow('This week'),
       small('The last 7 days, not counting today.'),
-      s.empty ? card(el('p', null, 'Nothing to look back on yet.'), small('Use the app for a few days and this fills in. No streaks or scores, just a calm look at what happened.')) : [
+      s.empty ? card(el('p', null, 'Nothing to look back on yet.'), small('Fills in after a few days. No streaks or scores.')) : [
         el('h2', null, 'What went well'), card(bullets(a.well, 'Nothing stood out yet. That is fine.')),
         el('h2', null, 'What drifted'), card(bullets(a.drifted, 'Nothing drifted.')),
         a.next ? [el('h2', null, 'One small thing to try'), el('div', { class: 'card highlight' }, el('p', null, a.next))] : null,
@@ -1018,8 +1137,8 @@
     show(
       backBar(back),
       el('h1', null, 'Meal plan'),
-      muted('Paste your plan, one day at a time: the day name on its own line, then lines like “Lunch: soup”. Leave a snack blank to fill it in when you eat it.'),
-      small('The plan is saved only on this phone. It is never uploaded.'),
+      muted('One day at a time: day name on its own line, then “Lunch: soup”. Leave a snack blank to fill in later.'),
+      small('Saved only on this phone.'),
       box,
       button('Save plan', () => {
         const r = Meals.parse(box.value);
@@ -1040,7 +1159,7 @@
     show(
       backBar(state ? settings : home),
       el('h1', null, 'Backup'),
-      muted('Copy this text and keep it somewhere safe. To restore, paste it here and tap Restore.'),
+      muted('Copy and keep this text. To restore, paste it here.'),
       box,
       button('Copy', () => { box.select(); navigator.clipboard.writeText(box.value).catch(() => {}); }, 'primary'),
       button('Restore', () => {

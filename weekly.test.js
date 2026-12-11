@@ -28,7 +28,7 @@ test('movement counts the 7 full days before today and ignores today and test en
   const a = W.advise(s);
   assert.ok(a.well[0].includes('5 of 7'));
   assert.ok(a.drifted.some((t) => t.includes('1 of 3 strength')));
-  assert.ok(a.next.includes('one more short session'));
+  assert.ok(a.next.includes('short session'));
 });
 
 test('meals: ratings, swaps and the most common label', () => {
@@ -55,9 +55,9 @@ test('sleep: late bedtimes give a gentle earlier-bedtime suggestion', () => {
   assert.strictEqual(s.sleep.bedDrift, 60);
   const a = W.advise(s);
   assert.ok(a.drifted[0].includes('60 min later'));
-  assert.ok(a.next.includes('2:45 AM'));
+  assert.ok(a.next.includes('2:45am'));
   assert.deepStrictEqual(s.sleep.windDown, { minutes: 5, nights: 3 });
-  assert.ok(a.drifted.some((t) => t.includes('Screens went off about 5 min')));
+  assert.ok(a.drifted.some((t) => t.includes('Screens off ~5 min')));
 });
 
 test('drinks: only logged days count', () => {

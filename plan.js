@@ -77,11 +77,12 @@
     ],
   ];
 
+  // Jumping builds up by itself as you move through the phases.
   const JUMPS = [
-    { name: 'Heel lifts', ready: '20 heel lifts feel easy', phase: 1, amount: 30 },
-    { name: 'Gentle bounces', ready: '30 seconds, with no joint pain the next day', phase: 2, amount: 20 },
-    { name: 'Small hops', ready: 'Your landings are quiet and controlled', phase: 3, amount: 20 },
-    { name: 'Squat hop', ready: 'You feel springy, not jarred', phase: 3, amount: 5 },
+    { name: 'Heel lifts', amount: 30 },
+    { name: 'Gentle bounces', amount: 20 },
+    { name: 'Small hops', amount: 20 },
+    { name: 'Squat hop', amount: 5 },
   ];
 
   const GETUPS = ['Use the bench to help you up', 'Use one hand only', 'No hands, smooth and unrushed'];
@@ -94,7 +95,7 @@
   ];
 
   const fresh = (today) => ({
-    started: today, phase: 1, phaseStarted: today, jump: 1, getup: 1,
+    started: today, phase: 1, phaseStarted: today,
     morning: 0, strength: 0, log: [], checkins: [],
   });
 
@@ -144,12 +145,14 @@
       if (n === 'Slow lowering') return make(n, clamp(3 + level, 2, 6));
       return make(n, EXERCISES[n][1] === 'reps' ? reps : secs);
     });
-    const jump = JUMPS[state.jump - 1];
+    // The squat hop waits until about month 6.
+    const late = state.phase === 3 && daysBetween(state.phaseStarted, today) >= 56;
+    const jump = JUMPS[late ? 3 : state.phase - 1];
     const jumpStep = make(jump.name, jump.amount);
-    jumpStep.note = 'Jumping path';
+    jumpStep.note = 'Jump practice';
     const getup = make('Floor get-up', 3);
-    getup.how = `${GETUPS[state.getup - 1]}. Take your time.`;
-    getup.note = 'Floor path';
+    getup.how = `${GETUPS[state.phase - 1]}. Take your time.`;
+    getup.note = 'Floor practice';
     return { rounds: 2, first: [jumpStep], main: list, last: [getup] };
   }
 
@@ -194,13 +197,6 @@
     return { checks, comfortable, ready: comfortable && checks.every((c) => c.have >= c.need) };
   }
 
-  function canJumpUp(state, today) {
-    const next = JUMPS[state.jump];
-    if (!next || state.phase < next.phase) return false;
-    // The last step waits until about month 6.
-    return state.jump < 3 || daysBetween(state.phaseStarted, today) >= 56;
-  }
-
   // Days in a row with anything logged, counting back from today or yesterday.
   function streak(state, today) {
     const days = new Set(state.log.map((l) => dayNumber(l.date)));
@@ -213,7 +209,7 @@
 
   const api = {
     EXERCISES, ON_FLOOR, FLOW, PHASES, STRENGTH, JUMPS, GETUPS, CHECKS,
-    fresh, morning, strength, strengthDay, todayType, record, readiness, canJumpUp, streak,
+    fresh, morning, strength, strengthDay, todayType, record, readiness, streak,
     comingBack, daysBetween,
   };
   if (typeof module !== 'undefined') module.exports = api;

@@ -68,18 +68,21 @@ test('ready for the next phase only after showing up', () => {
   assert.strictEqual(P.readiness(s, day(27)).ready, true);
 });
 
-test('jumping unlocks with the phases', () => {
+test('jumping builds up by itself with the phases', () => {
   const s = P.fresh(START);
-  assert.strictEqual(P.canJumpUp(s, START), false);
+  const jump = (n) => P.strength(s, day(n)).first[0].name;
+  assert.strictEqual(jump(0), 'Heel lifts');
   s.phase = 2;
-  assert.strictEqual(P.canJumpUp(s, START), true);
-  s.jump = 2;
-  assert.strictEqual(P.canJumpUp(s, START), false);
+  assert.strictEqual(jump(0), 'Gentle bounces');
   s.phase = 3;
-  assert.strictEqual(P.canJumpUp(s, START), true);
-  s.jump = 3;
-  assert.strictEqual(P.canJumpUp(s, day(10)), false);
-  assert.strictEqual(P.canJumpUp(s, day(60)), true);
+  assert.strictEqual(jump(10), 'Small hops');
+  assert.strictEqual(jump(60), 'Squat hop');
+});
+
+test('every video clip belongs to a flow move', () => {
+  const V = require('./video.js');
+  assert.deepStrictEqual(Object.keys(V.CLIPS), P.FLOW);
+  for (const [start, end] of Object.values(V.CLIPS)) assert.ok(start < end && end < 64);
 });
 
 test('streak counts days in a row', () => {

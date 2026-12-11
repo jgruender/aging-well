@@ -1,22 +1,72 @@
 (function () {
   'use strict';
   const KEY = 'calisthenics.v2';
+  const TEST_KEY = 'calisthenics.test';
   const app = document.getElementById('app');
 
-  let state = load();
+  // Test mode works on a throwaway copy, so real progress is never touched.
+  let test = read(TEST_KEY);
+  let state = test ? test.state : read(KEY);
+  let showVideo = false;
   let ticker = null;
   let wakeLock = null;
   let audio = null;
 
-  function load() {
-    try { return JSON.parse(localStorage.getItem(KEY)); } catch (e) { return null; }
+  function read(key) {
+    try { return JSON.parse(localStorage.getItem(key)); } catch (e) { return null; }
   }
-  function save() { localStorage.setItem(KEY, JSON.stringify(state)); }
+  function save() {
+    if (test) {
+      test.state = state;
+      localStorage.setItem(TEST_KEY, JSON.stringify(test));
+    } else localStorage.setItem(KEY, JSON.stringify(state));
+  }
 
   function today() {
     const d = new Date();
+    d.setDate(d.getDate() + (test ? test.offset : 0));
     return new Date(d.getTime() - d.getTimezoneOffset() * 60000).toISOString().slice(0, 10);
   }
+
+  // Finished sessions are only kept outside test mode, so any workout can be repeated.
+  function record(entry) {
+    if (test) return;
+    Plan.record(state, entry);
+    save();
+  }
+
+  function startTest() {
+    const copy = state ? JSON.parse(JSON.stringify(state)) : Plan.fresh(today());
+    test = { offset: 0, state: copy };
+    state = copy;
+    save();
+    home();
+  }
+
+  function endTest() {
+    localStorage.removeItem(TEST_KEY);
+    test = null;
+    state = read(KEY);
+    home();
+  }
+
+  function changeDay(step) {
+    // Leaving a strength day forward moves the rotation on: A, B, C.
+    if (step > 0 && Plan.todayType(today()) === 'strength') {
+      state.log.push({ date: today(), type: 'strength', minutes: 0, feel: 'right', test: true });
+    }
+    test.offset += step;
+    if (step < 0) state.log = state.log.filter((l) => !(l.test && l.date >= today()));
+    save();
+    home();
+  }
+
+  const testPanel = () => el('div', { class: 'card testing' },
+    el('p', null, el('b', null, 'Test mode'), ' · nothing here is saved to your progress'),
+    el('div', { class: 'choices' },
+      button('‹ Previous day', () => changeDay(-1)),
+      button('Next day ›', () => changeDay(1))),
+    button('Exit test mode', endTest, 'link'));
 
   // Tiny element builder: el('button', {class, onclick}, 'text', child)
   function el(tag, attrs, ...kids) {
@@ -40,7 +90,7 @@
   }
 
   const amountText = (e) => (e.kind === 'reps' ? `${e.amount} reps` : `${e.amount} sec`);
-  const doneToday = (type) => state.log.some((l) => l.date === today() && l.type === type);
+  const doneToday = (type) => !test && state.log.some((l) => l.date === today() && l.type === type);
 
   // ---------- welcome ----------
   function welcome() {
@@ -71,7 +121,8 @@
     const ready = Plan.readiness(state, today());
 
     show(
-      small(`${new Date().toLocaleDateString(undefined, { weekday: 'long', month: 'short', day: 'numeric' })} · ${phase.months}: ${phase.name}`),
+      test ? testPanel() : null,
+      small(`${new Date(today() + 'T12:00:00').toLocaleDateString(undefined, { weekday: 'long', month: 'short', day: 'numeric' })} · ${phase.months}: ${phase.name}`),
       el('h1', null, morningDone ? 'Nice work this morning' : 'Good morning'),
       Plan.comingBack(state, today()) ? muted('Welcome back. We’ll ease in today.') : null,
       el('div', { class: 'card' },
@@ -189,9 +240,8 @@
     function exercise(e) {
       const label = el('small', null, e.kind === 'reps' ? 'reps' : 'seconds');
       const big = el('div', { class: 'big compact' }, String(e.amount), label);
-      const canvas = el('canvas', { class: 'figure', role: 'img', 'aria-label': `Animation of ${e.name}` });
       const cue = el('p', { class: 'cue' });
-      const demo = `https://www.youtube.com/results?search_query=${encodeURIComponent('how to do ' + e.name)}`;
+      const demo = demonstration(e.name, cue);
       const main = button(e.kind === 'reps' ? 'Done' : 'Start timer', null, 'primary');
 
       const run = () => {
@@ -209,13 +259,13 @@
         e.note ? small(e.note) : null,
         el('h1', null, e.name),
         muted(e.how),
-        el('a', { href: demo, target: '_blank', rel: 'noopener', class: 'small' }, 'Watch a demo on YouTube'),
-        canvas,
+        demo.link,
+        demo.stage,
         cue,
         big,
         bottom(main, quit()),
       );
-      Figure.mount(canvas, e.name, (text) => { cue.textContent = text; });
+      demo.start();
 
       // The morning flow runs by itself: five seconds to get ready, then the timer.
       if (e.auto) {
@@ -230,11 +280,40 @@
     step();
   }
 
+  // The mannequin, with a switch to your own video (flow moves) or a link to YouTube (the rest).
+  function demonstration(name, cue) {
+    const stage = el('div', { class: 'stage' });
+    const mannequin = () => {
+      const canvas = el('canvas', { class: 'figure', role: 'img', 'aria-label': `Animation of ${name}` });
+      stage.replaceChildren(canvas);
+      cue.hidden = false;
+      Figure.mount(canvas, name, (text) => { cue.textContent = text; });
+    };
+    if (!DemoVideo.CLIPS[name]) {
+      const href = `https://www.youtube.com/results?search_query=${encodeURIComponent('how to do ' + name)}`;
+      return { stage, start: mannequin, link: el('a', { href, target: '_blank', rel: 'noopener', class: 'small' }, 'Watch a demo on YouTube') };
+    }
+    const link = el('button', { class: 'swap' });
+    const draw = () => {
+      const video = showVideo && DemoVideo.has();
+      link.textContent = !DemoVideo.has() ? 'Add your video' : video ? 'Show the mannequin' : 'Watch the video';
+      if (video) {
+        stage.replaceChildren(DemoVideo.player(name));
+        cue.hidden = true;
+      } else mannequin();
+    };
+    link.onclick = () => {
+      if (!DemoVideo.has()) return DemoVideo.choose(() => { showVideo = true; draw(); });
+      showVideo = !showVideo;
+      draw();
+    };
+    return { stage, link, start: draw };
+  }
+
   function finish(type, title, mins) {
     releaseScreen();
     const done = (feel) => {
-      Plan.record(state, { date: today(), type, title, minutes: mins, feel });
-      save();
+      record({ date: today(), type, title, minutes: mins, feel });
       home();
     };
     show(
@@ -252,8 +331,7 @@
   function cardio() {
     const goal = Plan.PHASES[state.phase - 1].cardio;
     const log = (title, mins) => {
-      Plan.record(state, { date: today(), type: 'cardio', title, minutes: mins });
-      save();
+      record({ date: today(), type: 'cardio', title, minutes: mins });
       home();
     };
     const timing = (title) => {
@@ -286,14 +364,10 @@
   function progress() {
     const phase = Plan.PHASES[state.phase - 1];
     const ready = Plan.readiness(state, today());
-    const jump = Plan.JUMPS[state.jump - 1];
-    const nextJump = Plan.JUMPS[state.jump];
-    const canJump = Plan.canJumpUp(state, today());
     const change = (fn) => () => { fn(); save(); progress(); };
     const movePhase = (n) => change(() => {
       state.phase = n;
       state.phaseStarted = today();
-      state.jump = Math.min(state.jump, Plan.JUMPS.filter((j) => j.phase <= n).length);
     });
     const row = (label, value, good) => el('li', null, el('span', null, label), el('span', { class: good ? 'tick' : 'muted' }, value));
 
@@ -314,20 +388,17 @@
       el('h2', null, 'Where you are'),
       checkinCard(),
 
-      el('h2', null, 'Jumping path'),
+      el('h2', null, 'Your video'),
       el('div', { class: 'card' },
-        el('p', null, el('b', null, `Step ${state.jump} of ${Plan.JUMPS.length}: ${jump.name}`)),
-        small(nextJump ? `Ready for the next step when: ${jump.ready.toLowerCase()}.` : 'Top step. Enjoy it.'),
-        canJump ? button(`I’m ready for ${nextJump.name.toLowerCase()}`, change(() => { state.jump += 1; })) : null,
-        nextJump && !canJump ? small(`${nextJump.name} unlocks later, in ${Plan.PHASES[nextJump.phase - 1].months.toLowerCase()}.`) : null,
-        state.jump > 1 ? button('Step back', change(() => { state.jump -= 1; }), 'link') : null),
-
-      el('h2', null, 'Getting up off the floor'),
-      el('div', { class: 'choices column' }, Plan.GETUPS.map((text, n) =>
-        el('button', { 'aria-pressed': String(state.getup === n + 1), onclick: change(() => { state.getup = n + 1; }) }, text))),
+        small(DemoVideo.has()
+          ? 'Saved on this phone. Tap “Watch the video” during the morning flow.'
+          : 'Add your demo video to watch it during the morning flow. It stays on this phone.'),
+        button(DemoVideo.has() ? 'Replace video' : 'Add your video', () => DemoVideo.choose(progress)),
+        DemoVideo.has() ? button('Remove video', () => DemoVideo.remove().then(progress), 'link') : null),
 
       el('a', { href: 'samples.html', class: 'small' }, 'See every exercise'),
       button('Backup', backup, 'link'),
+      test ? button('Exit test mode', endTest, 'link') : button('Turn on test mode', startTest, 'link'),
       bottom(button('Back to today', home, 'primary')),
     );
   }
@@ -430,5 +501,5 @@
   }
 
   if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js');
-  home();
+  DemoVideo.load().then(home);
 })();

@@ -22,6 +22,27 @@
     if (entry) state.sleep.log[date] = entry; else delete state.sleep.log[date];
   }
 
+  // "Going to sleep" remembers the time. "I'm awake" turns it into a night, unless it is stale.
+  const STALE = 16 * 3600000;
+  function start(state, time, now) {
+    if (!state.sleep) state.sleep = { log: {} };
+    state.sleep.pending = { bed: time, at: now };
+  }
+  function pending(state, now) {
+    const p = state.sleep && state.sleep.pending;
+    return p && now - p.at < STALE ? p : null;
+  }
+  function cancel(state) { if (state.sleep) delete state.sleep.pending; }
+  // Returns the saved night, or null when there was no bedtime to use.
+  function wake(state, date, time, now) {
+    const p = pending(state, now);
+    cancel(state);
+    if (!p) return null;
+    const entry = { bed: p.bed, wake: time };
+    set(state, date, entry);
+    return entry;
+  }
+
   const before = (date, n) => new Date(Date.parse(date + 'T12:00:00Z') - n * 86400000).toISOString().slice(0, 10);
 
   // Averages over the last `span` mornings before `date`, counting only nights that were logged.
@@ -46,7 +67,7 @@
   const gap = (min) => (Math.abs(min) <= 10 ? 'on time' : `${Math.abs(min)} min ${min > 0 ? 'later' : 'earlier'}`);
   const clock = (t) => { const m = minutes(t); const h = Math.floor(m / 60); return `${h % 12 || 12}:${String(m % 60).padStart(2, '0')} ${h < 12 ? 'AM' : 'PM'}`; };
 
-  const api = { minutes, duration, drift, get, schedule, setSchedule, set, typical, length, gap, clock };
+  const api = { minutes, duration, drift, get, schedule, setSchedule, set, start, pending, cancel, wake, typical, length, gap, clock };
   if (typeof module !== 'undefined') module.exports = api;
   else root.Sleep = api;
 })(this);

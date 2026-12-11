@@ -37,3 +37,16 @@ test('typical nights use only logged mornings and need a schedule for drift', ()
   S.set(s, '2026-12-13', null);
   assert.strictEqual(S.typical(s, '2026-12-14').nights, 1);
 });
+
+test('going to sleep then awake makes a night; a stale or missing bedtime does not', () => {
+  const s = {};
+  const t0 = Date.parse('2026-12-14T22:42:00');
+  S.start(s, '22:42', t0);
+  assert.strictEqual(S.pending(s, t0 + 3600000).bed, '22:42');
+  assert.deepStrictEqual(S.wake(s, '2026-12-15', '06:05', t0 + 7.4 * 3600000), { bed: '22:42', wake: '06:05' });
+  assert.deepStrictEqual(S.get(s, '2026-12-15'), { bed: '22:42', wake: '06:05' });
+  assert.strictEqual(S.pending(s, t0 + 8 * 3600000), null); // used up
+  S.start(s, '22:42', t0);
+  assert.strictEqual(S.wake(s, '2026-12-16', '07:00', t0 + 20 * 3600000), null); // forgotten for 20 hours
+  assert.strictEqual(S.get(s, '2026-12-16'), null);
+});

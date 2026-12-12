@@ -2,7 +2,7 @@
   'use strict';
   const KEY = 'calisthenics.v3'; // a new name starts everyone from zero
   const TEST_KEY = 'calisthenics.test.v3';
-  const VERSION = 22; // matches the number in sw.js
+  const VERSION = 23; // matches the number in sw.js
   const REST = 12; // seconds between strength exercises
   const app = document.getElementById('app');
 
@@ -92,7 +92,7 @@
   function show(...kids) {
     clearInterval(ticker);
     closeSheet();
-    app.classList.remove('has-tabs');
+    app.classList.remove('has-tabs', 'player');
     if (nextArea) app.dataset.area = nextArea; else delete app.dataset.area;
     nextArea = null;
     app.replaceChildren(...kids.flat(Infinity).filter(Boolean));
@@ -416,6 +416,7 @@
   function play(steps, type, title) {
     const started = Date.now();
     let i = 0;
+    const screen = (...kids) => { show(...kids); app.classList.add('player'); app.dataset.area = 'move'; };
     const ratings = new Map(); // card -> 'easy' | 'right' | 'hard'
     holdScreen();
     unlockSound();
@@ -463,13 +464,13 @@
     const step = () => (steps[i].pause ? pause(steps[i]) : exercise(steps[i]));
 
     function pause(s) {
-      show(bar(), el('h1', null, s.title), muted(s.text),
+      screen(bar(), el('p', { class: 'eyebrow' }, 'Pause'), el('h1', null, s.title), muted(s.text),
         bottom(button('I’m ready', () => { unlockSound(); next(); }, 'primary'), quit()));
     }
 
     function rest(done) {
       const big = el('div', { class: 'big' }, String(done.rest), el('small', null, 'rest and breathe'));
-      show(bar(), el('h1', null, `Next: ${steps[i].name}`), big,
+      screen(bar(), el('p', { class: 'eyebrow' }, 'Rest'), el('h1', null, `Next: ${steps[i].name}`), big,
         bottom(done.rated ? [small(`How was ${done.name.toLowerCase()}?`), faces(done)] : null,
           button('Skip rest', step, 'primary'), quit()));
       countdown(done.rest, big.firstChild, step);
@@ -492,12 +493,12 @@
       if (e.kind === 'reps') main.onclick = next;
       else main.onclick = () => { unlockSound(); run(); };
 
-      show(
+      screen(
         bar(),
-        e.note ? small(e.note) : null,
+        e.note ? el('p', { class: 'eyebrow' }, e.note) : el('p', { class: 'eyebrow' }, title),
         el('div', { class: 'title' }, el('h1', null, e.name), demo.link),
         e.side ? el('p', { class: 'side' }, e.sideLabel) : null,
-        muted(e.how),
+        e.how ? muted(e.how) : null,
         demo.stage,
         cue,
         big,
@@ -559,9 +560,11 @@
       record({ date: today(), type, title, minutes: mins, feel });
       home();
     };
+    inArea('move');
     show(
-      el('h1', null, 'Done'),
-      muted(`${title}, ${mins} min. How did it feel?`),
+      el('p', { class: 'eyebrow' }, 'Finished'),
+      el('h1', null, `${title} · ${mins} min`),
+      muted('How did it feel?'),
       small(type === 'strength'
         ? (rated.length ? 'Faces set next time’s reps.' : 'Tap a face on each exercise to set next reps.')
         : 'Three “easy” in a row moves you up. “Hard” eases off.'),
@@ -614,9 +617,10 @@
       const started = Date.now();
       const passed = () => Math.floor((Date.now() - started) / 1000);
       const clock = el('span', null, '0:00');
+      inArea('move');
       show(
+        el('p', { class: 'eyebrow' }, 'Timing'),
         el('h1', null, activity),
-        muted('Tap Stop when you’re done.'),
         el('div', { class: 'big' }, clock),
         bottom(
           button('Stop', () => { mins.input.value = String(Math.max(1, Math.round(passed() / 60))); form(); }, 'primary'),

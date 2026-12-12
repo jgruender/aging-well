@@ -1,5 +1,5 @@
 // Offline support: try the network first (so updates arrive), fall back to the saved copy.
-const CACHE = 'calisthenics-v22';
+const CACHE = 'calisthenics-v23';
 const FILES = ['./', 'index.html', 'style.css', 'plan.js', 'meals.js', 'schedule.js', 'hydration.js', 'sleep.js', 'weekly.js', 'figure.js', 'video.js', 'app.js', 'samples.html', 'manifest.webmanifest', 'icon.png'];
 
 self.addEventListener('install', (e) => {

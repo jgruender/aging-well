@@ -172,3 +172,16 @@ main[data-area] ul.steps li.now { color: var(--tint); }
 main[data-area] input:focus, main[data-area] select:focus, main[data-area] textarea:focus { outline: 2px solid var(--tint); }
 main[data-area] .group { border-left: 3px solid color-mix(in srgb, var(--tint) 70%, transparent); }
 main[data-area] h2.hero-title { color: var(--text); font-size: 1.6rem; text-transform: none; letter-spacing: 0; }
+.eyebrow { color: var(--tint, var(--accent)); font-size: 0.8rem; font-weight: 700; letter-spacing: .04em; text-transform: uppercase; }
+main.player { gap: 12px; }
+main.player .bar { height: 10px; gap: 4px; }
+main.player .bar i { border-radius: 5px; }
+main.player h1 { font-size: 1.9rem; }
+main.player .big { color: var(--tint); }
+main.player .big small { color: var(--muted); }
+main.player .stage { background: var(--card); border-radius: 20px; padding: 8px; }
+main.player .cue, main.player .side { color: var(--tint); }
+main.player .bottom button.primary { min-height: 58px; font-size: 1.15rem; }
+main.player .faces button[aria-pressed="true"] { background: var(--tint); }
+main.player .choices button[aria-pressed="true"] { background: var(--tint); }
+main.player .faces button { background: var(--card); }

@@ -80,6 +80,7 @@ async function tick(env, now = Date.now(), fetcher = fetch) {
   const s = await load(env);
   if (!s.subscription) return;
   const { send, keep } = split(s.reminders, now);
+  if (!send.length) return; // save only when something is sent: free storage allows 1,000 saves a day
   s.reminders = keep;
   for (const r of send) {
     s.queue.push({ title: r.title, body: r.body || '' });

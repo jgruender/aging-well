@@ -2,7 +2,7 @@
   'use strict';
   const KEY = 'calisthenics.v3'; // a new name starts everyone from zero
   const TEST_KEY = 'calisthenics.test.v3';
-  const VERSION = 26; // matches the number in sw.js
+  const VERSION = 27; // matches the number in sw.js
   const VAPID_PUBLIC = 'BPVAiHVRBuVC5APwbDokFHnxFNlua-LCv_WfUlgtndbJhC2pXTIMVwqXFY4aVmAyKOBMd-91JOoe_eMmLPm-pL4'; // public half of the reminder server's key
   const REMINDERS = 'aw.reminders'; // server address and passcode: kept out of backups
   const REST = 12; // seconds between strength exercises
@@ -45,6 +45,7 @@
         headers: { 'content-type': 'application/json', 'x-key': cfg.key },
         body: JSON.stringify({ subscription: sub.toJSON(), reminders: Reminders.build(state, Date.now()) }),
       });
+      if (res.ok) localStorage.setItem(REMINDERS, JSON.stringify({ ...cfg, count: (await res.json()).count }));
       return res.ok ? null : res.status === 401 ? 'Wrong passcode.' : `Server said ${res.status}.`;
     } catch (e) { return `Could not reach the server (${e.message || e}).`; }
   }
@@ -773,7 +774,7 @@
 
       el('h2', { class: 'a-week' }, 'Reminders'),
       el('div', { class: 'group a-week' },
-        setting('bell', 'Reminders', (read(REMINDERS) || {}).on ? 'On' : 'Off', remindersScreen)),
+        setting('bell', 'Reminders', (read(REMINDERS) || {}).on ? 'On' : 'Off', () => remindersScreen())),
 
       el('h2', { class: 'a-week' }, 'App'),
       el('div', { class: 'group a-week' },
@@ -798,12 +799,14 @@
         button('Reset times', () => { delete state.schedule; save(); scheduleScreen(); }, 'link')));
   }
 
-  function remindersScreen() {
+  function remindersScreen(note) {
     inArea('week');
     const cfg = read(REMINDERS) || {};
     const url = el('input', { type: 'url', class: 'wide', placeholder: 'https://…workers.dev', value: cfg.url || '', 'aria-label': 'Server address' });
     const key = el('input', { type: 'text', class: 'wide', placeholder: 'Passcode', value: cfg.key || '', 'aria-label': 'Passcode', autocapitalize: 'off', autocomplete: 'off' });
-    const status = el('p', { class: 'muted small' }, cfg.on ? 'On. Reminders for the next two days are sent to the server.' : 'Off.');
+    const status = el('p', { class: 'muted small' }, note || (test ? 'Test mode is on, so reminders aren’t updated.' : ''));
+    const clockAt = (ms) => { const d = new Date(ms); return Sleep.clock(`${d.getHours()}:${String(d.getMinutes()).padStart(2, '0')}`); };
+    const next = cfg.on && state ? Reminders.build(state, Date.now()).slice(0, 3) : [];
     const say = (text) => { status.textContent = text; };
     const standalone = navigator.standalone || (window.matchMedia && matchMedia('(display-mode: standalone)').matches);
 
@@ -824,9 +827,9 @@
         localStorage.setItem(REMINDERS, JSON.stringify({ url: address, key: key.value.trim(), on: true }));
         await (await caches.open('aw-config')).put('aw-config', new Response(JSON.stringify({ url: address })));
         const problem = await syncReminders();
-        if (problem) { say(problem); return; }
+        if (problem) { localStorage.setItem(REMINDERS, JSON.stringify({ url: address, key: key.value.trim(), on: false })); say(problem); return; }
         const res = await fetch(`${address}/test`, { method: 'POST', headers: { 'x-key': key.value.trim() } });
-        say(res.ok ? 'On. A test reminder is on its way.' : `On, but the test failed (${res.status}).`);
+        remindersScreen(res.ok ? 'A test reminder is on its way.' : `On, but the test failed (${res.status}).`);
       } catch (e) { say(`Could not turn on: ${e.message || e}`); }
     }
     const turnOff = async () => {
@@ -834,7 +837,7 @@
       if (c) { try { await fetch(`${c.url}/off`, { method: 'POST', headers: { 'x-key': c.key } }); } catch (e) { /* server unreachable: still turn off here */ } }
       try { const sub = await (await navigator.serviceWorker.ready).pushManager.getSubscription(); if (sub) await sub.unsubscribe(); } catch (e) { /* nothing to remove */ }
       localStorage.removeItem(REMINDERS);
-      say('Off.');
+      remindersScreen('Reminders are off.');
     };
 
     show(
@@ -843,15 +846,18 @@
       el('h1', null, 'Reminders'),
       muted('Gentle nudges for meals, workouts and sleep. Needs a free server.'),
       el('a', { href: 'https://github.com/jgruender/aging-well/blob/main/worker/README.md', target: '_blank', rel: 'noopener' }, 'Setup steps'),
-      el('div', { class: 'card' }, url, key, status),
-      bottom(
-        button('Turn on', turnOn, 'primary'),
-        button('Send a test', async () => {
-          const c = read(REMINDERS);
-          if (!c) return say('Turn on first.');
-          try { const res = await fetch(`${c.url}/test`, { method: 'POST', headers: { 'x-key': c.key } }); say(res.ok ? 'Test sent.' : `Test failed (${res.status}).`); } catch (e) { say(`Could not reach the server (${e.message || e}).`); }
-        }),
-        button('Turn off', turnOff, 'link')),
+      cfg.on
+        ? el('div', { class: 'card' },
+          el('h2', null, 'Reminders are on ✓'),
+          next.length ? el('ul', null, next.map((r) => el('li', null, `${r.title}, ${new Date(r.at).getDate() === new Date().getDate() ? '' : 'tomorrow '}${clockAt(r.at)}`))) : muted('Nothing left to send in the next two days.'),
+          cfg.count === undefined ? null : small(`Server is holding ${cfg.count} reminders.`),
+          status)
+        : el('div', { class: 'card' }, url, key, status),
+      bottom(...(cfg.on
+        ? [button('Send a test', async () => {
+          try { const res = await fetch(`${cfg.url}/test`, { method: 'POST', headers: { 'x-key': cfg.key } }); say(res.ok ? 'Test sent.' : `Test failed (${res.status}).`); } catch (e) { say(`Could not reach the server (${e.message || e}).`); }
+        }, 'primary'), button('Turn off', turnOff, 'link')]
+        : [button('Turn on', turnOn, 'primary')])),
       small('Sends only times and generic text, like “Lunch” and “Time for bed”. No food or health details.'));
   }
 

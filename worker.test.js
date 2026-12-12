@@ -57,6 +57,15 @@ test('sync needs the passcode, then a tick sends a push and /pop returns the wor
   assert.strictEqual(sent.length, 2); // 'Later' came due
 });
 
+test('a minute with nothing due saves nothing (free storage has a daily save limit)', async () => {
+  const W = await import('./worker/worker.mjs');
+  const env = { ...keys, KV: kv() };
+  const now = 2500000000000;
+  await call(W, env, 'POST', '/sync', { subscription: { endpoint: 'https://push.test/q' }, reminders: [{ at: now + 600000, title: 'Later' }] }, { 'x-key': 'pass' }, now);
+  env.KV.put = async () => { throw new Error('saved'); };
+  await W.tick(env, now, (...a) => fake(...a));
+});
+
 test('an unsubscribed phone (410) is forgotten', async () => {
   const W = await import('./worker/worker.mjs');
   const env = { ...keys, KV: kv() };

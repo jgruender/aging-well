@@ -2,7 +2,9 @@
   'use strict';
   const KEY = 'calisthenics.v3'; // a new name starts everyone from zero
   const TEST_KEY = 'calisthenics.test.v3';
-  const VERSION = 24; // matches the number in sw.js
+  const VERSION = 25; // matches the number in sw.js
+  const VAPID_PUBLIC = 'BPVAiHVRBuVC5APwbDokFHnxFNlua-LCv_WfUlgtndbJhC2pXTIMVwqXFY4aVmAyKOBMd-91JOoe_eMmLPm-pL4'; // public half of the reminder server's key
+  const REMINDERS = 'aw.reminders'; // server address and passcode: kept out of backups
   const REST = 12; // seconds between strength exercises
   const app = document.getElementById('app');
 
@@ -21,7 +23,30 @@
     if (test) {
       test.state = state;
       localStorage.setItem(TEST_KEY, JSON.stringify(test));
-    } else localStorage.setItem(KEY, JSON.stringify(state));
+    } else { localStorage.setItem(KEY, JSON.stringify(state)); queueSync(); }
+  }
+
+  // Reminders: the phone works out the next two days and sends the list to the server whenever something changes.
+  let syncTimer = null;
+  function queueSync() {
+    if (!read(REMINDERS) || !read(REMINDERS).on) return;
+    clearTimeout(syncTimer);
+    syncTimer = setTimeout(syncReminders, 1500);
+  }
+  async function syncReminders() {
+    const cfg = read(REMINDERS);
+    if (!cfg || !cfg.on || test || !state || !('serviceWorker' in navigator)) return null;
+    try {
+      const reg = await navigator.serviceWorker.ready;
+      const sub = await reg.pushManager.getSubscription();
+      if (!sub) return 'This phone is not subscribed.';
+      const res = await fetch(`${cfg.url}/sync`, {
+        method: 'POST',
+        headers: { 'content-type': 'application/json', 'x-key': cfg.key },
+        body: JSON.stringify({ subscription: sub.toJSON(), reminders: Reminders.build(state, Date.now()) }),
+      });
+      return res.ok ? null : res.status === 401 ? 'Wrong passcode.' : `Server said ${res.status}.`;
+    } catch (e) { return 'Could not reach the server.'; }
   }
 
   function today() {
@@ -690,6 +715,7 @@
     flask: '<path d="M9 3h6M10 3v6l-5 9a2 2 0 0 0 2 3h10a2 2 0 0 0 2-3l-5-9V3M7.5 15h9"/>',
     save: '<path d="M12 3v12m0 0-4-4m4 4 4-4M4 17v3h16v-3"/>',
     meal: '<path d="M7 3v8M4 3v5a3 3 0 0 0 6 0V3M7 11v10M17 21V3c-2 1-3.5 4-3.5 8h3.5"/>',
+    bell: '<path d="M18 8a6 6 0 0 0-12 0c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.7 21a2 2 0 0 1-3.4 0"/>',
     sun: '<circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M2 12h2M20 12h2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/>',
     chart: '<path d="M5 20V11M12 20V4M19 20v-6"/>',
     moon: '<path d="M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5z"/>',
@@ -745,6 +771,10 @@
       el('div', { class: 'group a-sleep' },
         setting('moon', 'Sleep plan', Sleep.schedule(state, nightOf()) ? `Step ${Sleep.schedule(state, nightOf()).phase} of ${Sleep.STEPS} · bed ${Sleep.clock(Sleep.schedule(state, nightOf()).bed)}` : `Start your ${Sleep.STEPS}-step plan`, () => sleepPlan())),
 
+      el('h2', { class: 'a-week' }, 'Reminders'),
+      el('div', { class: 'group a-week' },
+        setting('bell', 'Reminders', (read(REMINDERS) || {}).on ? 'On' : 'Off', remindersScreen)),
+
       el('h2', { class: 'a-week' }, 'App'),
       el('div', { class: 'group a-week' },
         setting('save', 'Back up', 'Save or restore your progress', backup),
@@ -766,6 +796,60 @@
       bottom(
         button('Save', () => { state.schedule = Object.fromEntries(fields.map(([key, f]) => [key, f.input.value || Schedule.DEFAULTS[key]])); save(); settings(); }, 'primary'),
         button('Reset times', () => { delete state.schedule; save(); scheduleScreen(); }, 'link')));
+  }
+
+  function remindersScreen() {
+    inArea('week');
+    const cfg = read(REMINDERS) || {};
+    const url = el('input', { type: 'url', class: 'wide', placeholder: 'https://…workers.dev', value: cfg.url || '', 'aria-label': 'Server address' });
+    const key = el('input', { type: 'text', class: 'wide', placeholder: 'Passcode', value: cfg.key || '', 'aria-label': 'Passcode', autocapitalize: 'off', autocomplete: 'off' });
+    const status = el('p', { class: 'muted small' }, cfg.on ? 'On. Reminders for the next two days are sent to the server.' : 'Off.');
+    const say = (text) => { status.textContent = text; };
+    const standalone = navigator.standalone || (window.matchMedia && matchMedia('(display-mode: standalone)').matches);
+
+    async function turnOn() {
+      const address = url.value.trim().replace(/\/+$/, '');
+      if (!address || !key.value.trim()) return say('Enter the server address and passcode.');
+      if (!standalone) return say('Add this app to your Home Screen first, then open it from there.');
+      if (!('PushManager' in window) || !('Notification' in window)) return say('This browser can’t receive reminders.');
+      say('Asking for permission…');
+      if ((await Notification.requestPermission()) !== 'granted') return say('Notifications are blocked. Allow them in iPhone Settings → Notifications → Aging Well.');
+      try {
+        const reg = await navigator.serviceWorker.ready;
+        const bytes = Uint8Array.from(atob(VAPID_PUBLIC.replace(/-/g, '+').replace(/_/g, '/')), (c) => c.charCodeAt(0));
+        const sub = (await reg.pushManager.getSubscription()) || await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: bytes });
+        localStorage.setItem(REMINDERS, JSON.stringify({ url: address, key: key.value.trim(), on: true }));
+        await (await caches.open('aw-config')).put('aw-config', new Response(JSON.stringify({ url: address })));
+        const problem = await syncReminders();
+        if (problem) { say(problem); return; }
+        const res = await fetch(`${address}/test`, { method: 'POST', headers: { 'x-key': key.value.trim() } });
+        say(res.ok ? 'On. A test reminder is on its way.' : `On, but the test failed (${res.status}).`);
+      } catch (e) { say(`Could not turn on: ${e.message || e}`); }
+    }
+    const turnOff = async () => {
+      const c = read(REMINDERS);
+      if (c) { try { await fetch(`${c.url}/off`, { method: 'POST', headers: { 'x-key': c.key } }); } catch (e) { /* server unreachable: still turn off here */ } }
+      try { const sub = await (await navigator.serviceWorker.ready).pushManager.getSubscription(); if (sub) await sub.unsubscribe(); } catch (e) { /* nothing to remove */ }
+      localStorage.removeItem(REMINDERS);
+      say('Off.');
+    };
+
+    show(
+      backBar(settings),
+      el('p', { class: 'eyebrow' }, 'Reminders'),
+      el('h1', null, 'Reminders'),
+      muted('Gentle nudges for meals, workouts and sleep. Needs a free server.'),
+      el('a', { href: 'https://github.com/jgruender/aging-well/blob/main/worker/README.md', target: '_blank', rel: 'noopener' }, 'Setup steps'),
+      el('div', { class: 'card' }, url, key, status),
+      bottom(
+        button('Turn on', turnOn, 'primary'),
+        button('Send a test', async () => {
+          const c = read(REMINDERS);
+          if (!c) return say('Turn on first.');
+          try { const res = await fetch(`${c.url}/test`, { method: 'POST', headers: { 'x-key': c.key } }); say(res.ok ? 'Test sent.' : `Test failed (${res.status}).`); } catch (e) { say('Could not reach the server.'); }
+        }),
+        button('Turn off', turnOff, 'link')),
+      small('Sends only times and generic text, like “Lunch” and “Time for bed”. No food or health details.'));
   }
 
   function checkinCard() {
@@ -1209,5 +1293,5 @@
   }
 
   if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js');
-  DemoVideo.load().then(home);
+  DemoVideo.load().then(home).then(queueSync);
 })();

@@ -2,7 +2,7 @@
   'use strict';
   const KEY = 'calisthenics.v3'; // a new name starts everyone from zero
   const TEST_KEY = 'calisthenics.test.v3';
-  const VERSION = 25; // matches the number in sw.js
+  const VERSION = 26; // matches the number in sw.js
   const VAPID_PUBLIC = 'BPVAiHVRBuVC5APwbDokFHnxFNlua-LCv_WfUlgtndbJhC2pXTIMVwqXFY4aVmAyKOBMd-91JOoe_eMmLPm-pL4'; // public half of the reminder server's key
   const REMINDERS = 'aw.reminders'; // server address and passcode: kept out of backups
   const REST = 12; // seconds between strength exercises
@@ -46,7 +46,7 @@
         body: JSON.stringify({ subscription: sub.toJSON(), reminders: Reminders.build(state, Date.now()) }),
       });
       return res.ok ? null : res.status === 401 ? 'Wrong passcode.' : `Server said ${res.status}.`;
-    } catch (e) { return 'Could not reach the server.'; }
+    } catch (e) { return `Could not reach the server (${e.message || e}).`; }
   }
 
   function today() {
@@ -808,8 +808,11 @@
     const standalone = navigator.standalone || (window.matchMedia && matchMedia('(display-mode: standalone)').matches);
 
     async function turnOn() {
-      const address = url.value.trim().replace(/\/+$/, '');
+      let address = url.value.trim().replace(/\/+$/, '');
       if (!address || !key.value.trim()) return say('Enter the server address and passcode.');
+      if (!/^https?:\/\//i.test(address)) address = `https://${address}`;
+      if (/[^\x21-\x7e]/.test(address)) return say('The address has a space or special character. Retype it.');
+      if (/[^\x20-\x7e]/.test(key.value.trim())) return say('The passcode has a special character (often a curly quote or long dash). Change APP_KEY to letters and numbers.');
       if (!standalone) return say('Add this app to your Home Screen first, then open it from there.');
       if (!('PushManager' in window) || !('Notification' in window)) return say('This browser can’t receive reminders.');
       say('Asking for permission…');
@@ -846,7 +849,7 @@
         button('Send a test', async () => {
           const c = read(REMINDERS);
           if (!c) return say('Turn on first.');
-          try { const res = await fetch(`${c.url}/test`, { method: 'POST', headers: { 'x-key': c.key } }); say(res.ok ? 'Test sent.' : `Test failed (${res.status}).`); } catch (e) { say('Could not reach the server.'); }
+          try { const res = await fetch(`${c.url}/test`, { method: 'POST', headers: { 'x-key': c.key } }); say(res.ok ? 'Test sent.' : `Test failed (${res.status}).`); } catch (e) { say(`Could not reach the server (${e.message || e}).`); }
         }),
         button('Turn off', turnOff, 'link')),
       small('Sends only times and generic text, like “Lunch” and “Time for bed”. No food or health details.'));

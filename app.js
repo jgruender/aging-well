@@ -2,7 +2,7 @@
   'use strict';
   const KEY = 'calisthenics.v3'; // a new name starts everyone from zero
   const TEST_KEY = 'calisthenics.test.v3';
-  const VERSION = 27; // matches the number in sw.js
+  const VERSION = 28; // matches the number in sw.js
   const VAPID_PUBLIC = 'BPVAiHVRBuVC5APwbDokFHnxFNlua-LCv_WfUlgtndbJhC2pXTIMVwqXFY4aVmAyKOBMd-91JOoe_eMmLPm-pL4'; // public half of the reminder server's key
   const REMINDERS = 'aw.reminders'; // server address and passcode: kept out of backups
   const REST = 12; // seconds between strength exercises
@@ -1090,20 +1090,47 @@
   }
 
   // ---------- hydration ----------
-  function drinksCard() {
-    const day = Hydration.get(state, today());
-    const typical = Hydration.typical(state, today());
+  // One drink's count with − and +.
+  const drinkSteppers = (day, change) => {
     const drink = (kind, label) => el('div', { class: 'drink' },
       el('span', { class: 'muted small' }, label),
       el('b', null, String(day[kind])),
       el('div', { class: 'adjust' },
         el('button', { class: 'minus', 'aria-label': `One less ${label.toLowerCase()}`, onclick: () => change(kind, -1) }, '−'),
         el('button', { class: 'plus', 'aria-label': `Add ${label.toLowerCase()}`, onclick: () => change(kind, 1) }, '+')));
+    return el('div', { class: 'drinks' }, drink('water', 'Water'), drink('tea', 'Tea'));
+  };
+
+  function drinksCard() {
+    const day = Hydration.get(state, today());
+    const typical = Hydration.typical(state, today());
     const change = (kind, n) => logged(`${kind === 'tea' ? 'Tea' : 'Water'}: ${Math.max(0, day[kind] + n)}`, () => Hydration.add(state, today(), kind, n));
     return el('div', { class: 'card' },
       el('p', null, el('b', null, 'Drinks today')),
-      el('div', { class: 'drinks' }, drink('water', 'Water'), drink('tea', 'Tea')),
+      drinkSteppers(day, change),
       typical ? small(`Typical day: ${typical.water} water · ${typical.tea} tea`) : small('Tap + per glass or cup.'));
+  }
+
+  // Earlier days: yesterday always, older days if anything was logged. Tap one to fix it.
+  function pastDrinks() {
+    const rows = [1, 2, 3, 4, 5, 6].map((n) => [n, dateBack(n), Hydration.get(state, dateBack(n))]).filter(([n, , h]) => n === 1 || h.water + h.tea > 0);
+    return el('div', { class: 'card' }, rows.map(([n, d, h]) => {
+      const name = n === 1 ? 'Yesterday' : dayName(d);
+      return el('button', { class: 'line', onclick: () => drinksSheet(d, name) },
+        el('span', null, name),
+        el('span', { class: 'muted' }, `${h.water} water · ${h.tea} tea ›`));
+    }));
+  }
+
+  function drinksSheet(date, name) {
+    closeSheet();
+    const change = (kind, n) => { Hydration.add(state, date, kind, n); save(); redraw(); drinksSheet(date, name); };
+    document.body.append(
+      el('div', { class: 'scrim', onclick: closeSheet }),
+      el('div', { class: 'sheet', role: 'dialog', 'aria-label': `Drinks, ${name}` },
+        el('p', null, el('b', null, `Drinks · ${name}`)),
+        el('div', { class: 'card' }, drinkSteppers(Hydration.get(state, date), change)),
+        button('Done', closeSheet, 'primary')));
   }
 
   // ---------- meals ----------
@@ -1180,7 +1207,6 @@
   }
 
   function eatTab() {
-    const recent = [0, 1, 2, 3, 4, 5, 6].map((n) => [dateBack(n), Hydration.get(state, dateBack(n))]).filter(([, h]) => h.water + h.tea > 0);
     const planned = state.meals ? Meals.slots(state.meals, today()) : [];
     shell('eat',
       test ? testPanel() : null,
@@ -1194,8 +1220,7 @@
           : el('div', { class: 'card' }, small('Nothing is planned for today.')),
       el('h2', null, 'Drinks'),
       drinksCard(),
-      recent.length > 1 ? el('div', { class: 'card' },
-        el('ul', null, recent.slice(1).map(([d, h]) => el('li', null, el('span', null, dayName(d)), el('span', { class: 'muted' }, `${h.water} water · ${h.tea} tea`))))) : null,
+      pastDrinks(),
       state.meals ? button('Edit meal plan', () => mealPlan(eatTab), 'link') : null);
   }
 

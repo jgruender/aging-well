@@ -2,7 +2,7 @@
   'use strict';
   const KEY = 'calisthenics.v3'; // a new name starts everyone from zero
   const TEST_KEY = 'calisthenics.test.v3';
-  const VERSION = 23; // matches the number in sw.js
+  const VERSION = 24; // matches the number in sw.js
   const REST = 12; // seconds between strength exercises
   const app = document.getElementById('app');
 
@@ -163,17 +163,17 @@
 
   // ---------- welcome ----------
   function welcome() {
+    const area = (cls, title, text) => el('div', { class: `daily ${cls} intro` }, el('h3', null, title), el('p', null, text));
     show(
+      el('img', { src: 'icon.png', alt: '', class: 'logo', width: '72', height: '72' }),
       el('h1', null, 'Aging Well'),
-      muted('Small steps for movement, food, water and sleep.'),
-      el('div', { class: 'card' },
-        el('p', null, 'Every morning: a gentle flow and your push-ups.'),
-        el('p', null, 'Sun, Wed, Fri: strength.'),
-        el('p', null, 'Mon, Tue, Thu, Sat: walk or dance.')),
-      el('div', { class: 'card' },
-        el('p', null, el('b', null, 'Before you start')),
-        small('Check with your doctor first. Stop if you have chest pain, feel faint, or get unusual breathlessness or pain.'),
-        small('Check your pull-up bar’s weight rating.')),
+      muted('Small steps, one day at a time.'),
+      el('div', { class: 'card day' },
+        area('move', 'Move', 'Morning flow daily. Strength or a walk.'),
+        area('eat', 'Eat', 'Log meals from your plan.'),
+        area('water', 'Drink', 'Water and tea.'),
+        area('sleep', 'Sleep', 'A gentle path to your bedtime.')),
+      small('Check with your doctor first. Stop if you have chest pain, feel faint, or get unusual breathlessness or pain. Check your pull-up bar’s weight rating.'),
       bottom(
         button('Start my plan', () => { state = Plan.fresh(today()); save(); home(); }, 'primary'),
         button('Restore a backup', backup, 'link')),

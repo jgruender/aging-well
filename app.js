@@ -2,7 +2,7 @@
   'use strict';
   const KEY = 'calisthenics.v3'; // a new name starts everyone from zero
   const TEST_KEY = 'calisthenics.test.v3';
-  const VERSION = 21; // matches the number in sw.js
+  const VERSION = 22; // matches the number in sw.js
   const REST = 12; // seconds between strength exercises
   const app = document.getElementById('app');
 
@@ -85,12 +85,16 @@
   const small = (text) => el('p', { class: 'muted small' }, text);
   const bottom = (...kids) => el('div', { class: 'bottom' }, ...kids);
 
+  // Sub-screens take the colour of the area they belong to.
+  let nextArea = null;
+  const inArea = (name) => { nextArea = name; };
   function closeSheet() { document.querySelectorAll('.scrim, .sheet').forEach((n) => n.remove()); }
   function show(...kids) {
     clearInterval(ticker);
     closeSheet();
     app.classList.remove('has-tabs');
-    delete app.dataset.area;
+    if (nextArea) app.dataset.area = nextArea; else delete app.dataset.area;
+    nextArea = null;
     app.replaceChildren(...kids.flat(Infinity).filter(Boolean));
     window.scrollTo(0, 0);
   }
@@ -365,6 +369,7 @@
   }
 
   function strengthPreview() {
+    inArea('move');
     show(backBar(home), el('h1', null, 'Strength'), strengthCard());
   }
 
@@ -569,6 +574,7 @@
 
   // ---------- walk or dance ----------
   function cardio() {
+    inArea('move');
     const goal = Plan.PHASES[state.phase - 1].cardio;
     let activity = 'Walk';
     const field = (id, label, mode) => {
@@ -635,6 +641,7 @@
 
   // ---------- progress ----------
   function progress() {
+    inArea('move');
     const phase = Plan.PHASES[state.phase - 1];
     const ready = Plan.readiness(state, today());
     const change = (fn) => () => { fn(); save(); progress(); };
@@ -697,6 +704,7 @@
   }
 
   function settings() {
+    inArea('move');
     const has = DemoVideo.has();
     const toggle = el('span', { class: test ? 'switch on' : 'switch', 'aria-hidden': 'true' });
     const testRow = setting('flask', 'Test mode', 'Try any day. Not saved.', test ? endTest : startTest, toggle);
@@ -721,20 +729,20 @@
         setting('person', 'See every exercise', null, () => { location.href = 'samples.html'; }),
         testRow),
 
-      el('h2', null, 'Daily schedule'),
-      el('div', { class: 'group' },
+      el('h2', { class: 'a-week' }, 'Daily schedule'),
+      el('div', { class: 'group a-week' },
         setting('sun', 'Meal and workout times', null, scheduleScreen)),
 
-      el('h2', null, 'Meals'),
-      el('div', { class: 'group' },
+      el('h2', { class: 'a-eat' }, 'Meals'),
+      el('div', { class: 'group a-eat' },
         setting('meal', 'Meal plan', state && state.meals ? 'Saved on this phone' : 'Paste a plan', () => mealPlan(settings))),
 
-      el('h2', null, 'Sleep'),
-      el('div', { class: 'group' },
-        setting('moon', 'Sleep plan', Sleep.schedule(state, nightOf()) ? `Step ${Sleep.schedule(state, nightOf()).phase} of ${Sleep.STEPS} · tonight ${Sleep.clock(Sleep.schedule(state, nightOf()).bed)}, wake ${Sleep.clock(Sleep.schedule(state, nightOf()).wake)}` : `Start your ${Sleep.STEPS}-step plan`, () => sleepPlan())),
+      el('h2', { class: 'a-sleep' }, 'Sleep'),
+      el('div', { class: 'group a-sleep' },
+        setting('moon', 'Sleep plan', Sleep.schedule(state, nightOf()) ? `Step ${Sleep.schedule(state, nightOf()).phase} of ${Sleep.STEPS} · bed ${Sleep.clock(Sleep.schedule(state, nightOf()).bed)}` : `Start your ${Sleep.STEPS}-step plan`, () => sleepPlan())),
 
-      el('h2', null, 'App'),
-      el('div', { class: 'group' },
+      el('h2', { class: 'a-week' }, 'App'),
+      el('div', { class: 'group a-week' },
         setting('save', 'Back up', 'Save or restore your progress', backup),
         setting('refresh', 'Get the latest version', null, update)),
 
@@ -743,6 +751,7 @@
   }
 
   function scheduleScreen() {
+    inArea('week');
     const t = Schedule.times(state);
     const fields = [['breakfast', 'Breakfast'], ['lunch', 'Lunch'], ['dinnerFamily', 'Dinner Mon, Tue'], ['dinner', 'Dinner other days'], ['snack', 'Snack'], ['workout', 'Workout']]
       .map(([key, label]) => [key, timeField(label, t[key])]);
@@ -913,6 +922,7 @@
 
   // Where you are among the steps, this step's bedtimes, and what moves you up. You make the final call.
   function sleepPlan() {
+    inArea('sleep');
     const plan = Sleep.schedule(state, nightOf());
     const ready = Sleep.readiness(state, today());
     const change = (n) => () => { Sleep.setPhase(state, n, today()); save(); sleepPlan(); };
@@ -953,6 +963,7 @@
   }
 
   function sleepLog(wakeNow, note) {
+    inArea('sleep');
     const plan = Sleep.forWake(state, today()); // the night that ended this morning
     const last = Sleep.get(state, today());
     const bed = timeField('Went to bed', last ? last.bed : plan.bed);
@@ -1149,6 +1160,7 @@
   }
 
   function mealPlan(back) {
+    inArea('eat');
     back = typeof back === 'function' ? back : settings;
     const box = el('textarea', { 'aria-label': 'Meal plan', placeholder: 'Mon\nBreakfast: …\nLunch: …\nSnack:' });
     box.value = state.meals ? Meals.format(state.meals.plan) : '';
@@ -1172,6 +1184,7 @@
 
   // ---------- backup ----------
   function backup() {
+    inArea('week');
     const box = el('textarea', { 'aria-label': 'Backup text' });
     box.value = state ? JSON.stringify(state) : '';
     show(

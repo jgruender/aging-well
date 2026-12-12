@@ -163,3 +163,12 @@ main[data-area] .hero .sleep-total { color: var(--text); }
 .line.two small { display: block; font-size: 0.85rem; font-weight: 400; }
 .line.two { min-height: 52px; }
 .hero .line { min-height: 32px; }
+.a-eat { --tint: #f2b84e; } .a-sleep { --tint: #9a8cf2; } .a-week { --tint: #5db7f2; }
+main[data-area] h2.a-eat, main[data-area] h2.a-sleep, main[data-area] h2.a-week { color: var(--tint); }
+main[data-area] .badge { color: var(--tint, var(--accent)); background: color-mix(in srgb, var(--tint, var(--accent)) 16%, #2a343d); }
+main[data-area] button.back, main[data-area] a { color: var(--tint); }
+main[data-area] .bar i.done { background: var(--tint); }
+main[data-area] ul.steps li.now { color: var(--tint); }
+main[data-area] input:focus, main[data-area] select:focus, main[data-area] textarea:focus { outline: 2px solid var(--tint); }
+main[data-area] .group { border-left: 3px solid color-mix(in srgb, var(--tint) 70%, transparent); }
+main[data-area] h2.hero-title { color: var(--text); font-size: 1.6rem; text-transform: none; letter-spacing: 0; }
